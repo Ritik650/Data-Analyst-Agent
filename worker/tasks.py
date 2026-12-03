@@ -15,10 +15,12 @@ from api import storage
 
 
 @celery_app.task(name=TASK_RUN_ANALYSIS, bind=True)
-def run_analysis(self, job_id: str, suffix: str) -> None:
+def run_analysis(self, job_id: str, suffix: str, template: str | None = None,
+                 month: str | None = None) -> None:
     # Heavy imports stay inside the task so producer-side imports remain slim.
     from agents.orchestrator import run_pipeline
-    from report.generate_report import render_html, render_pdf
+    from ledger.pipeline import run_ledger_report
+    from report.generate_report import render_html, render_ledger_html, render_pdf
 
     state = storage.get_status(job_id)
     if state is None:
@@ -38,14 +40,21 @@ def run_analysis(self, job_id: str, suffix: str) -> None:
 
     try:
         notify("Starting pipeline", 2)
-        payload = run_pipeline(
-            dataset_path=dataset_path,
-            problem_statement=state["problem"],
-            dataset_name=state.get("filename", f"dataset{suffix}"),
-            status_cb=notify,
-        )
-
-        html = render_html(payload)
+        if template == "ledger":
+            payload = run_ledger_report(
+                dataset_path, month,
+                dataset_name=state.get("filename", f"dataset{suffix}"),
+                status_cb=notify,
+            )
+            html = render_ledger_html(payload)
+        else:
+            payload = run_pipeline(
+                dataset_path=dataset_path,
+                problem_statement=state["problem"],
+                dataset_name=state.get("filename", f"dataset{suffix}"),
+                status_cb=notify,
+            )
+            html = render_html(payload)
         storage.save_blob(job_id, "report_html", html.encode("utf-8"))
         pdf = render_pdf(html)
         if pdf:
