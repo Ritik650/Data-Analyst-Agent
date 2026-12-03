@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ title }}</title>
+<style>
+  /* Block + table layout only: WeasyPrint has no flex/grid. */
+  @page { size: A4; margin: 16mm 14mm 18mm 14mm;
+          @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 9px; color: #888; } }
+  body { font-family: Georgia, "Times New Roman", serif; color: #1a1a1a; max-width: 900px;
+         margin: 0 auto; padding: 24px; line-height: 1.5; font-size: 13px; }
+  h1 { font-size: 24px; border-bottom: 3px solid #2c5f78; padding-bottom: 6px; margin-bottom: 4px; }
+  h2 { font-size: 17px; color: #2c5f78; margin: 26px 0 6px; page-break-after: avoid; }
+  .meta { color: #666; font-size: 12px; margin: 4px 0 14px; }
+  .verified { background: #e2f2e5; border: 1px solid #b9dcc1; color: #1e4d29; padding: 8px 12px;
+              border-radius: 6px; font-family: Arial, sans-serif; font-size: 12px; }
+  .unverified { background: #fdeeda; border: 1px solid #f0cf9f; color: #6b4000; padding: 8px 12px;
+                border-radius: 6px; font-family: Arial, sans-serif; font-size: 12px; }
+  table.kpi { width: 100%; border-collapse: separate; border-spacing: 8px 0; margin: 14px -8px 4px; }
+  table.kpi td { border: 1px solid #dde4e8; border-radius: 6px; padding: 10px 12px; vertical-align: top;
+                 width: 25%; background: #f7fafb; }
+  .kpi-label { font-family: Arial, sans-serif; font-size: 10px; text-transform: uppercase;
+               letter-spacing: 0.05em; color: #5b6b74; }
+  .kpi-value { font-size: 19px; font-weight: bold; margin-top: 2px; }
+  .kpi-sub { font-size: 11px; color: #555; font-family: Arial, sans-serif; }
+  .kpi-cur { font-size: 11px; font-weight: normal; color: #5b6b74; font-family: Arial, sans-serif; }
+  .badge { display: inline-block; font-size: 10px; font-family: Arial, sans-serif; font-weight: normal;
+           padding: 2px 8px; border-radius: 10px; vertical-align: middle; }
+  .badge.ok { background: #e2f2e5; color: #1e6b2e; }
+  .badge.warn { background: #fdeeda; color: #9a5b00; }
+  .section { page-break-inside: auto; }
+  .commentary { margin: 4px 0 8px; }
+  .chart { text-align: center; margin: 6px 0 8px; page-break-inside: avoid; }
+  .chart img { max-width: 92%; max-height: 240px; }
+  table.data { width: 100%; border-collapse: collapse; font-family: Arial, sans-serif; font-size: 11.5px;
+               margin: 6px 0 4px; page-break-inside: avoid; }
+  table.data th { background: #eef3f6; text-align: left; padding: 5px 8px; border-bottom: 2px solid #c9d6dd; }
+  table.data td { padding: 4px 8px; border-bottom: 1px solid #e4e9ec; }
+  table.data tr { page-break-inside: avoid; }
+  table.data .num { text-align: right; white-space: nowrap; }
+  table.data tr.rollup td { color: #666; font-style: italic; }
+  table.data tr.total td { font-weight: bold; border-top: 2px solid #c9d6dd; }
+  .up { color: #a02020; }
+  .down { color: #1e6b2e; }
+  ul.recs li, ul.checks li { margin-bottom: 4px; }
+  ul.checks { list-style: none; padding-left: 0; font-family: Arial, sans-serif; font-size: 12px; }
+  .pass { color: #1e6b2e; font-weight: bold; }
+  .fail { color: #a02020; font-weight: bold; }
+  .small { font-size: 11px; color: #666; }
+  .footer { margin-top: 30px; font-size: 11px; color: #888; border-top: 1px solid #ddd; padding-top: 8px; }
+</style>
+</head>
+<body>
+{% set t = tables.totals %}
+{% set fc = figure_check %}
+{% set cur = currency ~ " " if currency else "" %}
+
+<h1>{{ title }}</h1>
+<p class="meta">
+  Ledger: <strong>{{ dataset.filename }}</strong> · {{ dataset.used_rows }} transactions from
+  {{ dataset.first_month }} to {{ dataset.last_month }}{% if currency %} · Amounts in {{ currency }}{% endif %}
+  · Compared with {{ prev_month_label }} · Generated {{ generated_at }}
+</p>
+
+{% if fc.all_verified and metrics.claims_grounded == metrics.claims_total %}
+<p class="verified">
+  &#10003; All {{ metrics.figures_total }} table figures were recomputed independently from the ledger and match ·
+  {{ metrics.checks_passed }}/{{ metrics.checks_total }} reconciliation checks passed ·
+  {{ metrics.claims_grounded }}/{{ metrics.claims_total }} numbers in the commentary traced to the analysis output.
+</p>
+{% else %}
+<p class="unverified">
+  &#9888; {{ metrics.figures_verified }}/{{ metrics.figures_total }} table figures matched the independent recomputation ·
+  {{ metrics.checks_passed }}/{{ metrics.checks_total }} reconciliation checks passed ·
+  {{ metrics.claims_grounded }}/{{ metrics.claims_total }} commentary numbers traced. See "Checks" below.
+</p>
+{% endif %}
+
+<table class="kpi"><tr>
+  <td><div class="kpi-label">Total spend</div>
+      <div class="kpi-value">{% if currency %}<span class="kpi-cur">{{ currency }}</span> {% endif %}{{ t.total | money }}</div>
+      <div class="kpi-sub">{{ t.change_pct | signed_pct }} vs {{ prev_month_label }} ({{ t.change | signed_money }})</div></td>
+  <td><div class="kpi-label">Transactions</div>
+      <div class="kpi-value">{{ t.transactions }}</div>
+      <div class="kpi-sub">{{ t.prev_transactions }} in {{ prev_month_label }}</div></td>
+  {% set top_cat = tables.by_category[0] %}
+  <td><div class="kpi-label">Largest category</div>
+      <div class="kpi-value">{{ top_cat.name }}</div>
+      <div class="kpi-sub">{{ cur }}{{ top_cat.amount | money }} · {{ "%.1f" | format(top_cat.share_pct or 0) }}% of spend</div></td>
+  {% set top_vendor = tables.by_vendor[0] %}
+  <td><div class="kpi-label">Largest vendor</div>
+      <div class="kpi-value" style="font-size: 15px">{{ top_vendor.name }}</div>
+      <div class="kpi-sub">{{ cur }}{{ top_vendor.amount | money }} · {{ "%.1f" | format(top_vendor.share_pct or 0) }}% of spend</div></td>
+</tr></table>
+
+<h2>Summary
+  {% if summary_grounding.ungrounded %}<span class="badge warn">unverified: {{ summary_grounding.ungrounded | join(", ") }}</span>
+  {% else %}<span class="badge ok">all figures verified</span>{% endif %}
+</h2>
+<p>{{ executive_summary }}</p>
+{% if recommendations %}
+<p><strong>For review</strong></p>
+<ul class="recs">{% for rec in recommendations %}<li>{{ rec }}</li>{% endfor %}</ul>
+{% endif %}
+
+{% for s in sections %}
+<div class="section">
+<h2>{{ s.title }}
+  {% if s.grounding.ungrounded %}<span class="badge warn">unverified: {{ s.grounding.ungrounded | join(", ") }}</span>
+  {% else %}<span class="badge ok">verified</span>{% endif %}
+</h2>
+<p class="commentary">{{ s.commentary }}</p>
+{% if s.chart %}<div class="chart"><img src="data:image/png;base64,{{ s.chart.data_b64 }}" alt="{{ s.title }}"></div>{% endif %}
+
+{% if s.key in ("categories", "vendors") %}
+  {% set rows = tables.by_category if s.key == "categories" else tables.by_vendor %}
+  <table class="data">
+    <tr><th>{{ "Category" if s.key == "categories" else "Vendor" }}</th>
+        <th class="num">{{ month_label }}</th><th class="num">{{ prev_month_label }}</th>
+        <th class="num">Change</th><th class="num">Change %</th><th class="num">Share</th></tr>
+    {% for r in rows %}
+    <tr{% if r.is_rollup %} class="rollup"{% endif %}>
+      <td>{{ r.name }}</td>
+      <td class="num">{{ r.amount | money }}</td>
+      <td class="num">{{ r.prev_amount | money }}</td>
+      <td class="num {{ 'up' if r.change > 0 else ('down' if r.change < 0 else '') }}">{{ r.change | signed_money }}</td>
+      <td class="num">{{ r.change_pct | signed_pct }}</td>
+      <td class="num">{{ "%.1f%%" | format(r.share_pct) if r.share_pct is not none else "—" }}</td>
+    </tr>
+    {% endfor %}
+    <tr class="total"><td>Total</td><td class="num">{{ t.total | money }}</td><td class="num">{{ t.prev_total | money }}</td>
+      <td class="num">{{ t.change | signed_money }}</td><td class="num">{{ t.change_pct | signed_pct }}</td><td class="num">100.0%</td></tr>
+  </table>
+{% elif s.key == "trend" %}
+  <table class="data">
+    <tr><th>Month</th><th class="num">Total spend</th><th class="num">Change vs previous month</th></tr>
+    {% for r in tables.trend %}
+    <tr><td>{{ r.month }}</td><td class="num">{{ r.total | money }}</td>
+        <td class="num">{{ r.change_pct | signed_pct if r.change_pct is not none else "—" }}</td></tr>
+    {% endfor %}
+  </table>
+{% elif s.key == "largest" %}
+  <table class="data">
+    <tr><th>#</th><th>Date</th><th>Vendor</th><th>Category</th><th class="num">Amount</th><th class="num">Share of month</th></tr>
+    {% for r in tables.largest %}
+    <tr><td>{{ loop.index }}</td><td>{{ r.date }}</td><td>{{ r.vendor }}</td><td>{{ r.category }}</td>
+        <td class="num">{{ r.amount | money }}</td>
+        <td class="num">{{ "%.1f%%" | format(r.share_pct) if r.share_pct is not none else "—" }}</td></tr>
+    {% endfor %}
+  </table>
+{% endif %}
+</div>
+{% endfor %}
+
+<h2>Checks</h2>
+<ul class="checks">
+  <li>{% if not fc.mismatches %}<span class="pass">&#10003;</span>{% else %}<span class="fail">&#10007;</span>{% endif %}
+    {{ fc.figures_verified }}/{{ fc.figures_total }} table figures match an independent recomputation from the ledger (Decimal arithmetic, separate from the pandas analysis)</li>
+  {% for c in fc.checks %}
+  <li>{% if c.passed %}<span class="pass">&#10003;</span>{% else %}<span class="fail">&#10007;</span>{% endif %}
+    {{ c.name }} <span class="small">({{ c.detail }})</span></li>
+  {% endfor %}
+  <li>{% if metrics.claims_grounded == metrics.claims_total %}<span class="pass">&#10003;</span>{% else %}<span class="fail">&#10007;</span>{% endif %}
+    {{ metrics.claims_grounded }}/{{ metrics.claims_total }} numbers in the commentary appear in the analysis output (commentary: {{ commentary_source }})</li>
+  <li>{% if dataset.skipped_count == 0 %}<span class="pass">&#10003;</span> All {{ dataset.rows }} ledger rows were read
+      {% else %}<span class="fail">&#9888;</span> {{ dataset.skipped_count }} of {{ dataset.rows }} ledger rows were skipped:
+      {% for s in dataset.skipped %}row {{ s.row }} ({{ s.reason }}){{ "; " if not loop.last }}{% endfor %}{% endif %}</li>
+</ul>
+{% if fc.mismatches %}
+<p><strong>Figures that did not match:</strong></p>
+<ul class="checks">{% for m in fc.mismatches %}<li><span class="fail">&#10007;</span> {{ m }}</li>{% endfor %}</ul>
+{% endif %}
+
+<h2>How this report was made</h2>
+<p class="small">
+  The ledger was cleaned (dates to ISO, amounts to two decimals) and a fixed, tested pandas script computed every
+  table and chart inside a resource-limited sandbox. A critic agent then recomputed each table figure from the
+  cleaned ledger with Python's csv module and Decimal arithmetic, and checked that the tables tie out with each other.
+  The commentary was written by {{ "an LLM (Gemini)" if commentary_source == "Gemini" else "rule-based templates" }};
+  every number in it was checked against the sandbox output, and anything that could not be traced is flagged above.
+</p>
+
+<div class="footer">AI Data-Analyst Agent · expense-ledger template · {{ generated_at }}</div>
+</body>
+</html>

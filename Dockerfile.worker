@@ -16,6 +16,7 @@ COPY config.py .
 COPY agents/ agents/
 COPY sandbox/ sandbox/
 COPY report/ report/
+COPY ledger/ ledger/
 COPY api/ api/
 COPY worker/ worker/
 

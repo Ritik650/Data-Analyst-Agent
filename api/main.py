@@ -1,6 +1,7 @@
 """FastAPI app — the thin async front door.
 
 POST /analyze          enqueue a job, return job_id immediately
+                       (template=ledger: monthly expense report from a ledger CSV)
 GET  /status/{job_id}  poll job state
 GET  /report/{job_id}  fetch the finished report (html | pdf | json)
 
@@ -19,6 +20,8 @@ from api import storage
 from api.celery_app import TASK_RUN_ANALYSIS, celery_app
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx", ".xls"}
+TEMPLATES = {"", "ledger"}
+LEDGER_PROBLEM = "Monthly expense report (ledger template)"
 
 app = FastAPI(
     title="AI Data-Analyst Agent",
@@ -33,7 +36,8 @@ def root():
     return {
         "service": "AI Data-Analyst Agent",
         "endpoints": {
-            "POST /analyze": "multipart form: file=<csv/xlsx>, problem=<text> -> {job_id}",
+            "POST /analyze": "multipart form: file=<csv/xlsx>, problem=<text> -> {job_id}; "
+                             "or template=ledger (+ optional month=YYYY-MM) for a monthly expense report",
             "GET /status/{job_id}": "job state + progress",
             "GET /report/{job_id}?format=html|pdf|json": "finished report",
             "GET /docs": "interactive OpenAPI docs",
@@ -47,11 +51,17 @@ def healthz():
 
 
 @app.post("/analyze", status_code=202)
-async def analyze(file: UploadFile = File(...), problem: str = Form(...)):
+async def analyze(file: UploadFile = File(...), problem: str = Form(""),
+                  template: str = Form(""), month: str = Form("")):
     suffix = Path(file.filename or "upload.csv").suffix.lower()
     if suffix not in ALLOWED_EXTENSIONS:
         raise HTTPException(400, f"Unsupported file type '{suffix}'. Use CSV or Excel.")
-    if not problem.strip():
+    template = template.strip().lower()
+    if template not in TEMPLATES:
+        raise HTTPException(400, f"Unknown template '{template}'. Available: ledger.")
+    if template == "ledger":
+        problem = problem.strip() or LEDGER_PROBLEM
+    elif not problem.strip():
         raise HTTPException(400, "A problem statement is required.")
 
     data = await file.read()
@@ -63,7 +73,8 @@ async def analyze(file: UploadFile = File(...), problem: str = Form(...)):
     job_id = uuid.uuid4().hex
     storage.save_blob(job_id, f"dataset{suffix}", data)
     storage.init_job(job_id, problem=problem.strip(), filename=file.filename or f"upload{suffix}")
-    celery_app.send_task(TASK_RUN_ANALYSIS, args=[job_id, suffix])
+    celery_app.send_task(TASK_RUN_ANALYSIS, args=[job_id, suffix],
+                         kwargs={"template": template or None, "month": month.strip() or None})
 
     return {"job_id": job_id, "status": "queued",
             "poll": f"/status/{job_id}", "report": f"/report/{job_id}"}
