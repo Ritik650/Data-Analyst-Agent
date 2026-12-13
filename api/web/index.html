@@ -510,13 +510,13 @@
     const allClaims = m.claims_total === m.claims_grounded;
     if (job.ledger) {
       const allFigs = m.figures_total === m.figures_verified;
-      verdict = `<div class="num ${allFigs ? "" : "partial"}">${m.figures_verified}/${m.figures_total}</div><div class="what">table figures matched an independent recount of the ledger, to the cent.</div>`;
+      verdict = `<div class="num ${allFigs ? "" : "partial"}">${esc(m.figures_verified)}/${esc(m.figures_total)}</div><div class="what">table figures matched an independent recount of the ledger, to the cent.</div>`;
       facts = [
         [`${m.checks_passed}/${m.checks_total}`, "totals reconcile"],
         [claims, "numbers in the commentary traced to code output"],
       ];
     } else {
-      verdict = `<div class="num ${allClaims ? "" : "partial"}">${claims.replace(" of ", "/")}</div><div class="what">numbers in the write-up were traced to output from code that actually ran.${allClaims ? "" : " The rest are flagged in the report."}</div>`;
+      verdict = `<div class="num ${allClaims ? "" : "partial"}">${esc(claims.replace(" of ", "/"))}</div><div class="what">numbers in the write-up were traced to output from code that actually ran.${allClaims ? "" : " The rest are flagged in the report."}</div>`;
       facts = [
         [`${m.questions_succeeded}/${m.questions_total}`, "analysis questions answered"],
         [m.first_pass_success_rate != null ? Math.round(m.first_pass_success_rate * 100) + "%" : "–", "of code ran on the first try"],
@@ -524,17 +524,19 @@
       ];
     }
     const pdf = s.pdf_available !== false;
+    // ?api= is caller-supplied, so escape it before it lands in an attribute.
+    const rep = (q) => esc(url(`/report/${encodeURIComponent(id)}?${q}`));
     $("result").innerHTML = `
       <div class="verdict">${verdict}</div>
       <div class="facts">${facts.map(([b, t]) => `<div><b>${esc(b)}</b>${esc(t)}</div>`).join("")}</div>
       <div class="downloads">
-        <a class="btn" href="${url(`/report/${id}?format=html`)}" target="_blank" rel="noopener">Open report</a>
-        ${pdf ? `<a class="btn quiet" href="${url(`/report/${id}?format=pdf&download=true`)}">Download PDF</a>` : ""}
-        <a class="btn quiet" href="${url(`/report/${id}?format=html&download=true`)}">Download HTML</a>
-        <a class="btn quiet" href="${url(`/report/${id}?format=json&download=true`)}">Download data (JSON)</a>
+        <a class="btn" href="${rep("format=html")}" target="_blank" rel="noopener">Open report</a>
+        ${pdf ? `<a class="btn quiet" href="${rep("format=pdf&download=true")}">Download PDF</a>` : ""}
+        <a class="btn quiet" href="${rep("format=html&download=true")}">Download HTML</a>
+        <a class="btn quiet" href="${rep("format=json&download=true")}">Download data (JSON)</a>
       </div>
       ${pdf ? "" : `<p class="hint">A PDF wasn't produced for this job, so only HTML is available.</p>`}
-      <div class="preview"><iframe title="Report preview" sandbox="allow-popups" src="${url(`/report/${id}?format=html`)}"></iframe></div>`;
+      <div class="preview"><iframe title="Report preview" sandbox="allow-popups" src="${rep("format=html")}"></iframe></div>`;
   }
 
   function renderFailed(s) {
