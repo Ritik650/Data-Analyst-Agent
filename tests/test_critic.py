@@ -22,6 +22,17 @@ def test_percent_fraction_equivalence():
     assert g.is_grounded
 
 
+def test_fraction_quoted_as_plain_number_grounded():
+    g = verify("The default rate was 0.235.", "default_rate = 23.5%")
+    assert g.is_grounded
+
+
+def test_plain_number_not_matched_through_percent_scaling():
+    # 999.99 / 100 = 9.9999 is within 0.5% of 10.00, but a plain number is not a percentage
+    g = verify("Spend jumped by 999.99 this month.", "paper = 10.00")
+    assert g.ungrounded == ["999.99"]
+
+
 def test_fabricated_number_flagged():
     g = verify("Revenue grew 42.7% year over year.", "total_revenue = 5000.00")
     assert not g.is_grounded

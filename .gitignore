@@ -9,3 +9,4 @@ results/*.json
 eval/test_datasets/*.csv
 dist/
 *.egg-info/
+results/expense_report_*

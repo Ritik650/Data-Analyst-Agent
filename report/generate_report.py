@@ -14,9 +14,35 @@ _env = Environment(
 )
 
 
+def _money(value) -> str:
+    return "—" if value is None else f"{value:,.2f}"
+
+
+def _signed_money(value) -> str:
+    if value is None:
+        return "—"
+    return f"+{value:,.2f}" if value > 0 else (f"−{abs(value):,.2f}" if value < 0 else "0.00")
+
+
+def _signed_pct(value) -> str:
+    if value is None:
+        return "new"
+    return f"+{value:.1f}%" if value > 0 else (f"−{abs(value):.1f}%" if value < 0 else "0.0%")
+
+
+_env.filters["money"] = _money
+_env.filters["signed_money"] = _signed_money
+_env.filters["signed_pct"] = _signed_pct
+
+
 def render_html(payload: dict) -> str:
     template = _env.get_template("report.html.j2")
     return template.render(**payload)
+
+
+def render_ledger_html(payload: dict) -> str:
+    """Monthly expense report from the ledger template (ledger/pipeline.py)."""
+    return _env.get_template("ledger_report.html.j2").render(**payload)
 
 
 def render_pdf(html: str) -> bytes | None:

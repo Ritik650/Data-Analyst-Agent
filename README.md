@@ -8,6 +8,16 @@
 
 Most "LLM writes an EDA summary" projects let the model invent statistics. This one doesn't: a critic agent cross-checks every numeric claim in the report against the actual stdout of sandboxed code execution before it's allowed in. Claims that can't be verified are regenerated; persistent offenders are visibly flagged in the report.
 
+[![CI](https://github.com/Ritik650/Data-Analyst-Agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Ritik650/Data-Analyst-Agent/actions/workflows/ci.yml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
+**See the output without running anything:** a [sample monthly expense report (PDF)](examples/sample_expense_report.pdf) built from [`examples/sample_ledger.csv`](examples/sample_ledger.csv) with the expense-ledger template below.
+
+<p align="center">
+  <img src="./docs/sample-expense-report.gif" alt="Pages of the sample monthly expense report" width="640"/>
+</p>
+
 ---
 
 ## 🗺️ Architecture
@@ -31,6 +41,35 @@ graph TD
 ```
 
 The orchestrator is a hand-rolled explicit state machine ([agents/orchestrator.py](agents/orchestrator.py)) — plan → code (retry loop) → ground-check (regenerate loop) → summarize (ground-check again) → render.
+
+## 📒 Expense-ledger report template
+
+Give it a ledger CSV with `date, vendor, category, amount` columns. It returns a monthly expense report as HTML and PDF, containing:
+
+- **Totals by category and by vendor** for the month, next to the previous month, with change and share of spend. The top 10 vendors are listed, and the rest are rolled into one row so the table still adds up.
+- **Month-on-month trend** for up to 12 months.
+- **Largest transactions** of the month.
+- **Commentary and a summary** with items for a finance team to review.
+
+An expense report has a fixed shape, so the figures are not left to LLM-written code. A fixed, tested pandas script ([ledger/sandbox_analysis.py](ledger/sandbox_analysis.py)) computes them inside the same sandbox. Every figure is then checked three ways:
+
+1. **Independent recomputation.** The critic recomputes every table figure from the ledger with Python's `csv` module and `Decimal` arithmetic, a separate code path from the pandas script. Each figure has to match to the cent ([`check_ledger_figures`](agents/critic.py)).
+2. **Reconciliation.** Category totals and vendor totals (including the roll-up row) must add up to the monthly total, and the trend chart must show the same figure.
+3. **Grounded commentary.** Every number in the commentary and summary must appear in the sandbox output, or it is regenerated and then flagged, the same as in the general pipeline.
+
+The sample report ([PDF](examples/sample_expense_report.pdf)) covers June 2026 from 212 synthetic transactions. All 132 table figures match the recomputation, all 4 reconciliation checks pass, and all 22 commentary numbers trace back to the output. It was generated with `--no-llm` (rule-based commentary), so anyone can reproduce it without an API key.
+
+```bash
+python -m ledger examples/sample_ledger.csv --currency INR                 # latest month, Gemini commentary
+python -m ledger my_ledger.csv --month 2026-05 --no-llm --out results/may  # rule-based commentary, no API key
+python -m ledger.sample_data                                               # regenerate the sample ledger
+```
+
+The loader accepts common header variants (`payee`/`merchant` for vendor, `account` for category, `debit` for amount) and common date and amount formats, including `(120.00)` for refunds. Rows it can't read are listed in the report, not silently dropped. Through the API, send `template=ledger` (and optionally `month=YYYY-MM`) instead of a problem statement:
+
+```bash
+curl -s -X POST http://localhost:8000/analyze -F "file=@examples/sample_ledger.csv" -F "template=ledger"
+```
 
 ## Free deployment stack ($0)
 
@@ -132,20 +171,7 @@ python -m eval.run_generalization_eval     # runs the full pipeline on all 8 (ne
 python -m eval.grounding_audit             # independently re-verifies every claim vs execution logs
 ```
 
-Results land in [results/eval_report.md](results/eval_report.md):
-
-| Dataset | Domain | Success | Coder attempts (avg/step) | Grounding accuracy | Duration |
-|---|---|---|---|---|---|
-| sales.csv | Sales | — | — | — | — |
-| healthcare.csv | Healthcare | — | — | — | — |
-| sports.csv | Sports | — | — | — | — |
-| finance.csv | Finance | — | — | — | — |
-| retail.csv | Retail | — | — | — | — |
-| hr.csv | HR | — | — | — | — |
-| energy.csv | Energy | — | — | — | — |
-| education.csv | Education | — | — | — | — |
-
-**Headline metric:** first-pass code execution success rate **X% → Y%** with the error-feedback retry loop (populated by the eval run).
+The eval runs the full pipeline on each dataset and records whether each step succeeded, how many coder attempts it took, grounding accuracy and wall time. It also reports the first-pass code-execution success rate with and without the error-feedback retry loop.
 
 The **grounding audit** is deliberately independent: it re-extracts every number from the final report prose and re-verifies it against the recorded sandbox stdout — it audits the pipeline rather than trusting the pipeline's self-reported numbers.
 
@@ -183,11 +209,13 @@ graph TD
     Sandbox --> Executor["executor.py — parent: subprocess spawn, timeout, chart collection"]
     Sandbox --> Runner["runner.py — child harness: rlimits, no-network, import allowlist"]
 
+    Root --> Ledger["ledger/ — expense-ledger template: loader, fixed sandbox analysis, pipeline, CLI"]
     Root --> Report["report/ — Jinja2 &#8594; HTML &#8594; PDF (WeasyPrint)"]
     Root --> API["api/ — FastAPI + Celery producer + Redis storage (Vercel-deployable)"]
     Root --> WorkerDir["worker/ — Celery consumer task + HF Space entrypoint"]
     Root --> Eval["eval/ — dataset generator, generalization eval, grounding audit"]
-    Root --> Tests["tests/ — sandbox security, grounding logic, report rendering"]
+    Root --> Tests["tests/ — sandbox security, grounding logic, report rendering, ledger template"]
+    Root --> Examples["examples/ — sample ledger CSV + the report generated from it"]
     Root --> Config["vercel.json, Dockerfile.api, Dockerfile.worker, docker-compose.yml"]
     Root --> CI[".github/workflows/ci.yml"]
 ```
@@ -199,3 +227,8 @@ graph TD
 - Free HF Spaces sleep after ~48h idle; Vercel Hobby functions cold-start. Both are cold-start, not correctness, issues.
 - Grounding verification is numeric-only; qualitative claims ("strong correlation") are not machine-checked.
 - One worker = serial reports. Celery makes horizontal scaling trivial when there's budget for it.
+- Ledger template: amounts are summed as given, with no currency conversion, so use one currency per ledger. Ambiguous dates such as 03/04/2026 are read day-first. Categories are taken from the ledger, not re-classified.
+
+## Contributing, security and licence
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the dev setup and PR checklist, and [SECURITY.md](SECURITY.md) for how to report sandbox escapes privately. Released under the [MIT licence](LICENSE).

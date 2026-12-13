@@ -24,7 +24,7 @@ celery -A worker.tasks worker --loglevel=info --pool=solo   # terminal 2
 
 ## Before opening a PR
 
-Run the test suite — it covers sandbox security, grounding logic, and report rendering:
+Run the test suite — it covers sandbox security, grounding logic, report rendering and the expense-ledger template:
 
 ```bash
 pytest tests/

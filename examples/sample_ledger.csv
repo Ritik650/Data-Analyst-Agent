@@ -1,0 +1,213 @@
+date,vendor,category,amount
+2026-01-01,Koramangala Workspace LLP,Rent,85000.00
+2026-01-01,AdReach Media,Marketing,15165.70
+2026-01-02,Metro Cabs,Travel,261.34
+2026-01-03,CloudNest Hosting,Software,12401.11
+2026-01-05,Pixelboard Design Suite,Software,4200.00
+2026-01-05,TeamChat Pro,Software,2950.00
+2026-01-07,LedgerLite Accounting,Software,1800.00
+2026-01-08,Brew & Bite Cafe,Meals,534.89
+2026-01-09,Metro Cabs,Travel,429.62
+2026-01-09,Metro Cabs,Travel,436.87
+2026-01-10,FibreLink Broadband,Utilities,2360.00
+2026-01-10,Metro Cabs,Travel,126.00
+2026-01-11,City Power Board,Utilities,9553.28
+2026-01-13,Metro Cabs,Travel,531.25
+2026-01-14,Metro Cabs,Travel,341.25
+2026-01-14,Brew & Bite Cafe,Meals,424.73
+2026-01-14,Brew & Bite Cafe,Meals,834.57
+2026-01-15,Metro Cabs,Travel,346.78
+2026-01-15,Brew & Bite Cafe,Meals,192.00
+2026-01-16,AquaServe Water,Utilities,793.13
+2026-01-18,Metro Cabs,Travel,445.08
+2026-01-19,PaperTrail Stationers,Office Supplies,1394.15
+2026-01-20,Brew & Bite Cafe,Meals,462.34
+2026-01-23,Metro Cabs,Travel,320.72
+2026-01-23,Metro Cabs,Travel,477.10
+2026-01-23,Brew & Bite Cafe,Meals,629.33
+2026-01-25,Metro Cabs,Travel,463.40
+2026-01-26,Brew & Bite Cafe,Meals,664.93
+2026-01-28,Metro Cabs,Travel,415.32
+2026-01-28,Metro Cabs,Travel,126.00
+2026-01-28,Metro Cabs,Travel,382.39
+2026-01-28,Brew & Bite Cafe,Meals,873.40
+2026-02-01,Koramangala Workspace LLP,Rent,85000.00
+2026-02-02,Metro Cabs,Travel,512.27
+2026-02-02,PaperTrail Stationers,Office Supplies,1389.61
+2026-02-03,CloudNest Hosting,Software,12457.40
+2026-02-03,Metro Cabs,Travel,439.10
+2026-02-03,Stayinn Hotels,Travel,5414.71
+2026-02-03,AdReach Media,Marketing,14334.63
+2026-02-04,Metro Cabs,Travel,431.92
+2026-02-05,Pixelboard Design Suite,Software,4200.00
+2026-02-05,TeamChat Pro,Software,2950.00
+2026-02-05,Metro Cabs,Travel,409.36
+2026-02-06,PaperTrail Stationers,Office Supplies,1351.36
+2026-02-07,LedgerLite Accounting,Software,1800.00
+2026-02-07,Metro Cabs,Travel,529.27
+2026-02-10,FibreLink Broadband,Utilities,2360.00
+2026-02-12,City Power Board,Utilities,9868.53
+2026-02-13,Metro Cabs,Travel,345.87
+2026-02-13,Metro Cabs,Travel,388.61
+2026-02-14,Metro Cabs,Travel,557.50
+2026-02-14,Brew & Bite Cafe,Meals,538.10
+2026-02-16,AquaServe Water,Utilities,1063.06
+2026-02-16,Metro Cabs,Travel,327.31
+2026-02-16,Brew & Bite Cafe,Meals,975.18
+2026-02-17,Metro Cabs,Travel,650.16
+2026-02-17,PaperTrail Stationers,Office Supplies,1444.24
+2026-02-18,Metro Cabs,Travel,740.07
+2026-02-18,Metro Cabs,Travel,440.36
+2026-02-19,Brew & Bite Cafe,Meals,782.32
+2026-02-22,Brew & Bite Cafe,Meals,573.19
+2026-02-24,SkyJet Airlines,Travel,14663.06
+2026-02-24,Brew & Bite Cafe,Meals,791.67
+2026-02-24,Brew & Bite Cafe,Meals,568.01
+2026-02-25,Metro Cabs,Travel,541.96
+2026-02-25,Brew & Bite Cafe,Meals,618.60
+2026-02-27,Brew & Bite Cafe,Meals,584.96
+2026-02-28,Metro Cabs,Travel,311.89
+2026-03-01,Koramangala Workspace LLP,Rent,85000.00
+2026-03-01,Metro Cabs,Travel,475.47
+2026-03-01,Brew & Bite Cafe,Meals,647.76
+2026-03-02,Metro Cabs,Travel,213.46
+2026-03-03,CloudNest Hosting,Software,13449.51
+2026-03-04,Metro Cabs,Travel,371.28
+2026-03-05,Pixelboard Design Suite,Software,4200.00
+2026-03-05,TeamChat Pro,Software,2950.00
+2026-03-05,AdReach Media,Marketing,16168.49
+2026-03-07,LedgerLite Accounting,Software,1800.00
+2026-03-07,Brew & Bite Cafe,Meals,719.82
+2026-03-07,Brew & Bite Cafe,Meals,192.00
+2026-03-09,PaperTrail Stationers,Office Supplies,1027.25
+2026-03-10,FibreLink Broadband,Utilities,2360.00
+2026-03-10,Metro Cabs,Travel,452.86
+2026-03-10,Metro Cabs,Travel,387.05
+2026-03-11,City Power Board,Utilities,9778.27
+2026-03-12,AquaServe Water,Utilities,980.21
+2026-03-12,Metro Cabs,Travel,779.16
+2026-03-14,Brew & Bite Cafe,Meals,613.91
+2026-03-16,Metro Cabs,Travel,419.14
+2026-03-20,Metro Cabs,Travel,320.17
+2026-03-20,Spice Route Caterers,Meals,7803.12
+2026-03-21,Metro Cabs,Travel,446.25
+2026-03-21,Brew & Bite Cafe,Meals,697.16
+2026-03-22,Metro Cabs,Travel,588.34
+2026-03-23,Metro Cabs,Travel,503.19
+2026-03-23,Brew & Bite Cafe,Meals,451.25
+2026-03-23,Brew & Bite Cafe,Meals,659.65
+2026-03-23,Brew & Bite Cafe,Meals,200.50
+2026-03-24,Brew & Bite Cafe,Meals,682.40
+2026-03-25,Metro Cabs,Travel,391.78
+2026-03-25,Mehta & Rao Chartered Accountants,Professional Fees,25000.00
+2026-03-26,Metro Cabs,Travel,126.00
+2026-03-26,Metro Cabs,Travel,254.61
+2026-04-01,Koramangala Workspace LLP,Rent,85000.00
+2026-04-03,CloudNest Hosting,Software,11016.85
+2026-04-04,Metro Cabs,Travel,653.15
+2026-04-04,Brew & Bite Cafe,Meals,801.68
+2026-04-05,Pixelboard Design Suite,Software,4200.00
+2026-04-05,TeamChat Pro,Software,2950.00
+2026-04-05,Metro Cabs,Travel,574.55
+2026-04-05,Brew & Bite Cafe,Meals,594.13
+2026-04-05,AdReach Media,Marketing,15437.52
+2026-04-07,LedgerLite Accounting,Software,1800.00
+2026-04-09,City Power Board,Utilities,14324.23
+2026-04-10,FibreLink Broadband,Utilities,2360.00
+2026-04-12,Metro Cabs,Travel,293.07
+2026-04-12,SkyJet Airlines,Travel,9782.89
+2026-04-12,Brew & Bite Cafe,Meals,474.49
+2026-04-13,AquaServe Water,Utilities,892.10
+2026-04-14,Stayinn Hotels,Travel,6393.15
+2026-04-15,Metro Cabs,Travel,422.13
+2026-04-17,Brew & Bite Cafe,Meals,500.95
+2026-04-18,Metro Cabs,Travel,359.96
+2026-04-18,Metro Cabs,Travel,199.43
+2026-04-18,Brew & Bite Cafe,Meals,740.05
+2026-04-19,Brew & Bite Cafe,Meals,608.56
+2026-04-20,PaperTrail Stationers,Office Supplies,841.95
+2026-04-21,Metro Cabs,Travel,215.56
+2026-04-23,Metro Cabs,Travel,367.73
+2026-04-23,Metro Cabs,Travel,330.36
+2026-04-23,Brew & Bite Cafe,Meals,714.21
+2026-04-23,PaperTrail Stationers,Office Supplies,2117.77
+2026-04-24,Metro Cabs,Travel,411.81
+2026-04-24,Brew & Bite Cafe,Meals,949.60
+2026-04-26,Metro Cabs,Travel,263.98
+2026-04-26,Metro Cabs,Travel,595.77
+2026-04-26,Metro Cabs,Travel,621.13
+2026-04-27,Brew & Bite Cafe,Meals,634.84
+2026-04-28,Metro Cabs,Travel,376.17
+2026-05-01,Koramangala Workspace LLP,Rent,85000.00
+2026-05-01,Metro Cabs,Travel,608.24
+2026-05-01,Metro Cabs,Travel,545.03
+2026-05-02,SkyJet Airlines,Travel,16497.52
+2026-05-03,CloudNest Hosting,Software,12369.59
+2026-05-03,Metro Cabs,Travel,506.70
+2026-05-03,Brew & Bite Cafe,Meals,626.49
+2026-05-05,Pixelboard Design Suite,Software,4200.00
+2026-05-05,TeamChat Pro,Software,2950.00
+2026-05-05,AdReach Media,Marketing,15534.10
+2026-05-06,Metro Cabs,Travel,329.83
+2026-05-07,LedgerLite Accounting,Software,1800.00
+2026-05-07,Metro Cabs,Travel,220.55
+2026-05-09,Metro Cabs,Travel,571.92
+2026-05-09,Brew & Bite Cafe,Meals,416.70
+2026-05-09,Brew & Bite Cafe,Meals,824.74
+2026-05-10,FibreLink Broadband,Utilities,2360.00
+2026-05-10,PaperTrail Stationers,Office Supplies,1006.68
+2026-05-11,Metro Cabs,Travel,559.78
+2026-05-11,PaperTrail Stationers,Office Supplies,950.48
+2026-05-12,City Power Board,Utilities,12802.97
+2026-05-13,Metro Cabs,Travel,423.56
+2026-05-14,PaperTrail Stationers,Office Supplies,1058.51
+2026-05-16,AquaServe Water,Utilities,975.61
+2026-05-16,Metro Cabs,Travel,347.10
+2026-05-17,Metro Cabs,Travel,574.63
+2026-05-17,Brew & Bite Cafe,Meals,603.34
+2026-05-17,Brew & Bite Cafe,Meals,426.22
+2026-05-18,Metro Cabs,Travel,557.88
+2026-05-18,Brew & Bite Cafe,Meals,278.36
+2026-05-19,Brew & Bite Cafe,Meals,697.05
+2026-05-22,Brew & Bite Cafe,Meals,450.69
+2026-05-23,SkyJet Airlines,Travel,11560.39
+2026-05-23,Brew & Bite Cafe,Meals,751.25
+2026-05-24,Brew & Bite Cafe,Meals,648.48
+2026-05-25,Metro Cabs,Travel,567.42
+2026-05-25,Brew & Bite Cafe,Meals,649.76
+2026-05-26,Metro Cabs,Travel,371.70
+2026-05-26,Stayinn Hotels,Travel,5682.23
+2026-05-26,Brew & Bite Cafe,Meals,422.36
+2026-05-27,Metro Cabs,Travel,481.22
+2026-06-01,Koramangala Workspace LLP,Rent,85000.00
+2026-06-03,CloudNest Hosting,Software,12705.78
+2026-06-04,Metro Cabs,Travel,604.73
+2026-06-04,Brew & Bite Cafe,Meals,761.56
+2026-06-05,Pixelboard Design Suite,Software,4200.00
+2026-06-05,TeamChat Pro,Software,2950.00
+2026-06-05,AdReach Media,Marketing,16640.77
+2026-06-06,Brew & Bite Cafe,Meals,650.56
+2026-06-07,LedgerLite Accounting,Software,1800.00
+2026-06-07,Brew & Bite Cafe,Meals,192.00
+2026-06-09,AdReach Media,Marketing,42000.00
+2026-06-10,FibreLink Broadband,Utilities,2360.00
+2026-06-11,City Power Board,Utilities,11946.49
+2026-06-11,Metro Cabs,Travel,188.02
+2026-06-11,Metro Cabs,Travel,309.27
+2026-06-13,AquaServe Water,Utilities,1006.55
+2026-06-13,Brew & Bite Cafe,Meals,650.37
+2026-06-15,Metro Cabs,Travel,126.00
+2026-06-17,Brew & Bite Cafe,Meals,888.73
+2026-06-17,TechKart Electronics,Office Supplies,78500.00
+2026-06-19,Metro Cabs,Travel,406.80
+2026-06-22,Brew & Bite Cafe,Meals,433.05
+2026-06-22,Brew & Bite Cafe,Meals,628.24
+2026-06-22,PaperTrail Stationers,Office Supplies,1107.88
+2026-06-22,PrintHouse Signage,Marketing,8091.58
+2026-06-24,Metro Cabs,Travel,373.49
+2026-06-24,Brew & Bite Cafe,Meals,933.38
+2026-06-24,Brew & Bite Cafe,Meals,817.19
+2026-06-25,Mehta & Rao Chartered Accountants,Professional Fees,25000.00
+2026-06-26,Metro Cabs,Travel,417.76
+2026-06-26,Spice Route Caterers,Meals,8365.71
+2026-06-28,Metro Cabs,Travel,538.91
