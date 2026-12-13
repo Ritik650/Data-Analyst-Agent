@@ -88,7 +88,7 @@ curl -s -X POST http://localhost:8000/analyze -F "file=@examples/sample_ledger.c
 | API (FastAPI) | **Vercel** serverless (Hobby) | Thin front door: enqueue / status / report. 4.5MB request body limit → 4MB dataset cap |
 | Async worker | **Render** web service (free, Docker) | Long-running Celery worker + sandbox + WeasyPrint — things serverless can't run. Sleeps when idle; the API wakes it |
 | Broker / state / blobs | **Upstash Redis** (free tier) | Celery broker, job status, and report bytes with TTL — nothing touches local disk |
-| LLM | **Google Gemini API** (free tier) | `gemini-2.5-flash` default, env-configurable (`GEMINI_MODEL`); free key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
+| LLM | **Google Gemini API** (free tier) | `gemini-3.5-flash-lite` default, env-configurable (`GEMINI_MODEL`); free key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
 
 **Why not everything on Vercel?** Serverless functions can't host a persistent Celery worker, can't run multi-minute jobs reliably, and don't ship WeasyPrint's system libraries (Pango/Cairo). Splitting the thin async API (Vercel) from the heavy worker (Render) keeps the whole thing free *and* honest about the async job pattern.
 

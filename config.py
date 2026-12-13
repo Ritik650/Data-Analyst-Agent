@@ -2,7 +2,7 @@
 import os
 
 # LLM (Google Gemini — free tier at https://aistudio.google.com/apikey)
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "16000"))
 
 # Redis (local: redis://localhost:6379/0, Upstash: rediss://default:<pass>@<host>:6379)
