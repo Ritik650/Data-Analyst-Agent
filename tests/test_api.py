@@ -133,3 +133,65 @@ def test_worker_records_pipeline_failure_instead_of_leaving_job_queued(fake_redi
     state = storage.get_status(job_id)
     assert state["status"] == "failed"
     assert state["error_summary"] == "RuntimeError: ledger exploded"
+
+
+class _Resp:
+    def close(self):
+        pass
+
+
+@pytest.fixture
+def wake_pings(monkeypatch):
+    """Point WORKER_WAKE_URL at a fake worker and record the pings instead of sending them."""
+    pings = []
+    monkeypatch.setattr(main.config, "WORKER_WAKE_URL", "https://worker.example/")
+    monkeypatch.setattr(main.urllib.request, "urlopen",
+                        lambda url, timeout: pings.append(url) or _Resp())
+    return pings
+
+
+def test_healthz_wakes_the_worker_only_while_it_is_offline(fake_redis, wake_pings, client):
+    body = client.get("/healthz").json()
+    assert body["worker"]["online"] is False and body["worker"]["waking"] is True
+    assert wake_pings == ["https://worker.example/"]
+
+    storage.beat("celery@test", llm=False)
+    body = client.get("/healthz").json()
+    assert body["worker"]["online"] and body["worker"]["waking"] is False
+    assert body["worker"]["llm"] is False
+    assert len(wake_pings) == 1
+
+
+def test_healthz_does_not_wake_without_a_wake_url(fake_redis, client):
+    assert client.get("/healthz").json()["worker"]["waking"] is False
+
+
+def test_a_failed_wake_ping_does_not_break_healthz(fake_redis, monkeypatch, client):
+    monkeypatch.setattr(main.config, "WORKER_WAKE_URL", "https://worker.example/")
+
+    def timeout(url, timeout):
+        raise OSError("timed out")
+
+    monkeypatch.setattr(main.urllib.request, "urlopen", timeout)
+    r = client.get("/healthz")
+    assert r.status_code == 200 and r.json()["worker"]["waking"] is True
+
+
+def test_analyze_wakes_the_worker_when_none_is_online(fake_redis, wake_pings, monkeypatch, client):
+    monkeypatch.setattr(main.celery_app, "send_task", lambda *a, **k: None)
+    r = client.post("/analyze", files={"file": ("l.csv", SAMPLE_LEDGER.read_bytes())},
+                    data={"template": "ledger"})
+    assert r.status_code == 202 and wake_pings == ["https://worker.example/"]
+
+
+def test_ledger_job_without_a_gemini_key_falls_back_to_rule_based(fake_redis, monkeypatch):
+    from worker.tasks import run_analysis
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    job_id = _queue_ledger_job("job3")
+    run_analysis(job_id, ".csv", template="ledger", use_llm=True)
+
+    state = storage.get_status(job_id)
+    assert state["status"] == "done", state.get("error")
+    assert storage.get_json(job_id, "result")["commentary_source"] == "rule-based"
