@@ -99,7 +99,7 @@
   .cols span { font-size: 13px; background: var(--paper); border: 1px solid var(--rule); border-radius: 999px; padding: 1px 9px; }
   .linkbtn { background: none; border: 0; padding: 0; color: var(--blue); font: inherit; font-size: 14.5px; text-decoration: underline; cursor: pointer; }
 
-  textarea, input[type=month] {
+  textarea, input[type=month], select {
     width: 100%; font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--rule);
     border-radius: var(--radius-ctl); padding: 10px 12px;
   }
@@ -228,6 +228,12 @@
       <p class="err" id="file-err" hidden></p>
     </div>
 
+    <div class="field" id="sheet-field" hidden>
+      <label class="lbl" for="sheet">Sheet</label>
+      <select id="sheet"><option value="">Find it automatically</option></select>
+      <p class="hint">Automatic picks the sheet whose name and columns best match your question (for the expense report, the sheet with the ledger columns). Title rows above the header and Total rows below the table are skipped.</p>
+    </div>
+
     <div class="field" id="question-field">
       <label class="lbl" for="problem">What do you want to know?</label>
       <textarea id="problem" placeholder="Which regions and months drive revenue, and where should we focus next quarter?"></textarea>
@@ -252,7 +258,7 @@
           <label><input type="radio" name="commentary" value="rule"><span>Rule-based <small>(no AI, fastest)</small></span></label>
         </div>
       </div>
-      <p class="hint">The ledger needs date, vendor, category and amount columns. Common names like payee, merchant, account and debit work too.</p>
+      <p class="hint">The ledger needs one row per expense, with date, vendor, category and amount columns. Common names like payee, merchant, account and debit work too.</p>
     </div>
 
     <div class="actions">
@@ -377,6 +383,40 @@
     category: ["category", "account", "expense category", "gl account"],
     amount: ["amount", "debit", "value", "total"],
   };
+  // Sheet names of an .xlsx workbook, read from xl/workbook.xml inside the zip with no library.
+  // Returns null if the file can't be read this way; the server then finds the sheet itself.
+  async function xlsxSheetNames(file) {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const dv = new DataView(buf.buffer);
+    let end = -1;
+    for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    }
+    if (end < 0) return null;
+    let p = dv.getUint32(end + 16, true);
+    for (let n = dv.getUint16(end + 10, true); n > 0 && p + 46 <= buf.length; n--) {
+      if (dv.getUint32(p, true) !== 0x02014b50) return null;
+      const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true);
+      const nameLen = dv.getUint16(p + 28, true), skip = nameLen + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+      const local = dv.getUint32(p + 42, true);
+      if (new TextDecoder().decode(buf.subarray(p + 46, p + 46 + nameLen)) === "xl/workbook.xml") {
+        const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+        let data = buf.subarray(start, start + size);
+        if (method === 8) data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+        else if (method !== 0) return null;
+        const doc = new DOMParser().parseFromString(new TextDecoder().decode(data), "application/xml");
+        return [...doc.getElementsByTagNameNS("*", "sheet")].map((el) => el.getAttribute("name")).filter(Boolean);
+      }
+      p += 46 + skip;
+    }
+    return null;
+  }
+  function setSheets(names) {
+    const sel = $("sheet"), keep = sel.value;
+    sel.innerHTML = `<option value="">Find it automatically</option>` + (names || []).map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+    if (names && names.includes(keep)) sel.value = keep;
+    $("sheet-field").hidden = !(names && names.length > 1);
+  }
   async function describeFile(file) {
     $("file-err").hidden = true;
     $("drop-empty").hidden = true; $("drop-file").hidden = false;
@@ -399,7 +439,12 @@
         const missing = Object.entries(LEDGER_COLS).filter(([, names]) => !names.some((n) => lower.includes(n))).map(([k]) => k);
         if (missing.length) problems.push(`Couldn't find a ${missing.join(", ")} column. The report may fail unless the file uses other names the loader knows.`);
       }
-    } else if (ext !== "csv") { meta += ", Excel workbook (the first sheet is used)"; }
+    } else if (ext !== "csv") {
+      const names = ext === "xlsx" && file.size <= maxBytes ? await xlsxSheetNames(file).catch(() => null) : null;
+      meta += names ? `, Excel workbook with ${names.length} sheet${names.length === 1 ? "" : "s"}` : ", Excel workbook";
+      setSheets(names);
+    }
+    if (ext === "csv") setSheets(null);
     $("file-meta").textContent = meta;
     if (problems.length) { $("file-err").textContent = problems.join(" "); $("file-err").hidden = false; }
   }
@@ -436,6 +481,7 @@
       if ($("month").value) fd.append("month", $("month").value);
       fd.append("commentary", document.querySelector("input[name=commentary]:checked").value);
     } else { fd.append("problem", problem); }
+    if (!$("sheet-field").hidden && $("sheet").value) fd.append("sheet", $("sheet").value);
 
     const btn = $("submit"); btn.disabled = true; btn.textContent = "Uploading…";
     try {
@@ -481,7 +527,7 @@
     }
     renderTrace(job, state);
     if (state.status === "done") { patchRecent(job.id, { status: "done" }); renderDone(job, state); return; }
-    if (state.status === "failed") { patchRecent(job.id, { status: "failed" }); renderFailed(state); return; }
+    if (state.status === "failed") { patchRecent(job.id, { status: "failed" }); renderFailed(state, job); return; }
     patchRecent(job.id, { status: state.status });
     pollTimer = setTimeout(() => poll(job, n + 1), n < 30 ? 2000 : 4000);
   }
@@ -544,10 +590,13 @@
       <div class="preview"><iframe title="Report preview" sandbox="allow-popups" src="${rep("format=html")}"></iframe></div>`;
   }
 
-  function renderFailed(s) {
+  function renderFailed(s, job) {
+    const advice = job && job.ledger
+      ? "The expense report needs one row per expense, with date, vendor, category and amount columns. For any other data, choose “Ask a question”."
+      : "Check that the file has a header row and the columns the question needs, or pick the sheet yourself, then run it again.";
     $("result").innerHTML = `<div class="failure"><strong>The analysis stopped.</strong> ${esc(s.error_summary || "The pipeline raised an error.")}
       ${s.error ? `<details><summary>Technical details</summary><pre>${esc(s.error)}</pre></details>` : ""}
-      <p style="margin:10px 0 0">Check that the file has a header row and the columns the question needs, then run it again.</p></div>`;
+      <p style="margin:10px 0 0">${advice}</p></div>`;
   }
   function renderGone(job) {
     $("trace").innerHTML = ""; $("bar").firstElementChild.style.width = "0";

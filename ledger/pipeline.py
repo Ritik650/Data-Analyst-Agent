@@ -155,13 +155,19 @@ def rule_based_commentary(tables: dict) -> tuple[dict[str, str], dict]:
 def run_ledger_report(ledger_path: str | Path, month: str | None = None, *, use_llm: bool = True,
                       top_n: int = 10, currency: str | None = None,
                       dataset_name: str | None = None,
-                      status_cb: StatusCallback | None = None) -> dict:
-    """Build the monthly expense report payload for ``month`` (default: latest month)."""
+                      status_cb: StatusCallback | None = None,
+                      sheet: str | None = None) -> dict:
+    """Build the monthly expense report payload for ``month`` (default: latest month).
+
+    ``sheet`` picks the sheet of an Excel workbook; by default the sheet with the ledger
+    columns is found."""
     notify = status_cb or (lambda stage, progress: None)
     ledger_path = Path(ledger_path)
 
     notify("Reading ledger", 5)
-    ledger = load_ledger(ledger_path)
+    ledger = load_ledger(ledger_path, sheet=sheet)
+    if ledger.sheet:
+        notify(f"Reading ledger: sheet '{ledger.sheet}'", 6)
     months = ledger.months
     month = month or months[-1]
     if not re.fullmatch(r"\d{4}-\d{2}", month) or month not in months:
@@ -229,6 +235,7 @@ def run_ledger_report(ledger_path: str | Path, month: str | None = None, *, use_
         "prev_month_label": month_label(prev_month),
         "dataset": {
             "filename": dataset_name or ledger_path.name,
+            "sheet": ledger.sheet,
             "rows": ledger.source_rows,
             "used_rows": int(len(ledger.df)),
             "skipped_count": len(ledger.skipped),

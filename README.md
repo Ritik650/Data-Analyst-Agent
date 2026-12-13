@@ -20,7 +20,7 @@ Most "LLM writes an EDA summary" projects let the model invent statistics. This 
 
 ## 🖥️ Web UI
 
-Open the API's root URL in a browser for an upload page, with no curl needed. Drop in a CSV or Excel file, then either ask a question or pick the monthly expense report. The page shows each pipeline step live, the verification result (for example *132/132 table figures matched an independent recount*), an inline preview of the report, and HTML, PDF and JSON downloads. **Use the sample expense ledger** runs a full report in a few seconds, and the rule-based commentary option needs no Gemini key.
+Open the API's root URL in a browser for an upload page, with no curl needed. Drop in a CSV or Excel file, then either ask a question or pick the monthly expense report. In an Excel workbook, the sheet to analyse is found automatically: the one whose name and columns match the question, or the one with the ledger columns. Title rows above a table, notes beside it and Total rows under it are skipped, and the page lets you pick the sheet yourself. The page shows each pipeline step live, the verification result (for example *132/132 table figures matched an independent recount*), an inline preview of the report, and HTML, PDF and JSON downloads. **Use the sample expense ledger** runs a full report in a few seconds, and the rule-based commentary option needs no Gemini key.
 
 <p align="center">
   <img src="./docs/web-ui.png" alt="Web UI after a monthly expense report finished" width="560"/>

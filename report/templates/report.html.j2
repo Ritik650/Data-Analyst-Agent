@@ -39,7 +39,7 @@
 
 <h1>{{ title }}</h1>
 <p class="meta">
-  Generated {{ generated_at }} · Dataset: <strong>{{ dataset.filename }}</strong>
+  Generated {{ generated_at }} · Dataset: <strong>{{ dataset.filename }}</strong>{% if dataset.sheet %}, sheet <strong>{{ dataset.sheet }}</strong>{% endif %}
   ({{ dataset.rows }} rows × {{ dataset.cols }} columns) ·
   Grounding accuracy: <strong>{{ (metrics.grounding_accuracy * 100) | round(1) }}%</strong>
 </p>
