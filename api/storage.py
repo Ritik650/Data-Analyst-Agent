@@ -40,18 +40,28 @@ def ping() -> bool:
         return False
 
 
-def beat(worker_name: str) -> None:
-    """Called by the worker on a timer: record that it is alive and consuming."""
-    r().set(WORKER_HEARTBEAT_KEY, json.dumps({"worker": worker_name, "ts": time.time()}),
+def beat(worker_name: str, llm: bool | None = None) -> None:
+    """Called by the worker on a timer: record that it is alive and consuming, and whether it
+    has a Gemini key (the API runs elsewhere and can't tell)."""
+    r().set(WORKER_HEARTBEAT_KEY,
+            json.dumps({"worker": worker_name, "ts": time.time(), "llm": llm}),
             ex=config.WORKER_STALE_SECONDS)
+
+
+def worker_heartbeat() -> dict | None:
+    """The latest heartbeat plus its age in seconds, or None if no worker has beaten recently."""
+    raw = r().get(WORKER_HEARTBEAT_KEY)
+    if not raw:
+        return None
+    hb = json.loads(raw)
+    hb["age"] = max(0.0, time.time() - hb["ts"])
+    return hb
 
 
 def worker_last_seen() -> float | None:
     """Seconds since the last worker heartbeat, or None if no worker has beaten recently."""
-    raw = r().get(WORKER_HEARTBEAT_KEY)
-    if not raw:
-        return None
-    return max(0.0, time.time() - json.loads(raw)["ts"])
+    hb = worker_heartbeat()
+    return hb["age"] if hb else None
 
 
 # --- job status ---

@@ -289,7 +289,7 @@
   const $ = (id) => document.getElementById(id);
 
   let maxBytes = 4 * 1024 * 1024;
-  let health = { redis: null, worker: null };
+  let health = { redis: null, worker: null, llm: null };
   let currentFile = null;
   let pollTimer = null;
   let activeJob = null;
@@ -317,6 +317,7 @@
       setDot("dot-api", true);
       health.redis = !!h.redis;
       health.worker = h.worker ? !!h.worker.online : null;
+      health.llm = h.worker && h.worker.online ? h.worker.llm : null;
       setDot("dot-redis", health.redis);
       setDot("dot-worker", health.redis ? health.worker : null);
       if (h.limits && h.limits.max_upload_bytes) {
@@ -325,8 +326,12 @@
       }
       if (!health.redis) {
         showBanner("bad", "<strong>New analyses can't start right now.</strong> The API can't reach its job storage (Redis). Check that <code>REDIS_URL</code> is set on the deployment.");
+      } else if (health.worker === false && h.worker.waking) {
+        showBanner("warn", "<strong>The worker is waking up.</strong> It sleeps when idle on its free host and takes about a minute to start. You can submit now: the job starts as soon as the worker is up.");
       } else if (health.worker === false) {
         showBanner("warn", "<strong>No worker is online.</strong> You can still submit, but jobs wait in the queue until a worker starts. A sleeping free worker can take a minute or two to wake.");
+      } else if (health.llm === false) {
+        showBanner("warn", "<strong>Questions are switched off for now.</strong> The worker has no Gemini key, so it can't answer questions. Monthly expense reports still work, with rule-based commentary.");
       } else { showBanner("", ""); }
     } catch {
       setDot("dot-api", false); setDot("dot-redis", null); setDot("dot-worker", null);

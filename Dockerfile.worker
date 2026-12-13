@@ -1,6 +1,6 @@
 # Worker container — Celery + full pipeline + WeasyPrint system libraries.
-# Also usable as the Dockerfile of a Hugging Face Docker Space (serves a tiny
-# health endpoint on $PORT so the Space registers as running).
+# Deployed as a Render web service (see render.yaml); also works on any Docker host.
+# Serves a tiny health page on $PORT so web-service hosts register it as running.
 FROM python:3.12-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

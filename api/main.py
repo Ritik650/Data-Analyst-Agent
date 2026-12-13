@@ -5,13 +5,14 @@ POST /analyze          enqueue a job, return job_id immediately
                        (template=ledger: monthly expense report from a ledger CSV)
 GET  /status/{job_id}  poll job state
 GET  /report/{job_id}  fetch the finished report (html | pdf | json)
-GET  /healthz          API, Redis and worker health
+GET  /healthz          API, Redis and worker health (and wakes a sleeping worker)
 
 Deployable to Vercel serverless (see api/index.py) or run with uvicorn locally.
 """
 from __future__ import annotations
 
 import os
+import urllib.request
 import uuid
 from pathlib import Path
 
@@ -85,19 +86,36 @@ def api_info():
     return SERVICE_INFO
 
 
+def wake_worker() -> bool:
+    """Ping a sleeping free-tier worker at config.WORKER_WAKE_URL. Returns whether a ping was sent.
+
+    The timeout is short on purpose: the request reaching the host is what starts the worker,
+    so there is no need to wait the minute or so it takes to boot."""
+    if not config.WORKER_WAKE_URL:
+        return False
+    try:
+        urllib.request.urlopen(config.WORKER_WAKE_URL, timeout=1.5).close()
+    except Exception:
+        pass
+    return True
+
+
 @app.get("/healthz")
 def healthz():
     """ok is true only when jobs can be queued (Redis reachable). worker.online says whether
-    anything will pick them up."""
+    anything will pick them up; worker.llm whether it has a Gemini key; worker.waking that the
+    worker was offline and has just been pinged awake."""
     redis_ok = storage.ping()
-    last_seen = storage.worker_last_seen() if redis_ok else None
+    hb = storage.worker_heartbeat() if redis_ok else None
     body = {
         "ok": redis_ok,
         "api": True,
         "redis": redis_ok,
         "worker": {
-            "online": last_seen is not None,
-            "last_seen_seconds": round(last_seen, 1) if last_seen is not None else None,
+            "online": hb is not None,
+            "last_seen_seconds": round(hb["age"], 1) if hb else None,
+            "llm": hb.get("llm") if hb else None,
+            "waking": bool(redis_ok and hb is None and wake_worker()),
         },
         "limits": {"max_upload_bytes": config.MAX_DATASET_BYTES,
                    "file_types": sorted(ALLOWED_EXTENSIONS)},
@@ -144,6 +162,8 @@ async def analyze(file: UploadFile = File(...), problem: str = Form(""),
     if commentary == "rule":
         kwargs["use_llm"] = False  # only sent when needed, so older workers still accept the task
     celery_app.send_task(TASK_RUN_ANALYSIS, args=[job_id, suffix], kwargs=kwargs)
+    if storage.worker_last_seen() is None:
+        wake_worker()
 
     return {"job_id": job_id, "status": "queued",
             "poll": f"/status/{job_id}", "report": f"/report/{job_id}"}

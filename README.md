@@ -39,7 +39,7 @@ graph TD
     API["FastAPI (Vercel serverless)<br/>GET /status/{job_id} &#183; GET /report/{job_id}"] -->|Celery send_task| Redis[("Upstash Redis<br/>broker + job state + report blobs (TTL)")]
     Redis --> Worker
 
-    subgraph Worker["Celery worker (Hugging Face Docker Space / any host)"]
+    subgraph Worker["Celery worker (Render free web service / any Docker host)"]
         Planner["Planner<br/>plan (structured JSON, 3-5 questions)"] --> Coder
         Coder["Coder<br/>pandas/matplotlib code"] --> Sandbox
         Sandbox["Sandbox<br/>subprocess: rlimits, timeout,<br/>no network, import allowlist"] -->|error, retry &#8804;3| Coder
@@ -86,11 +86,11 @@ curl -s -X POST http://localhost:8000/analyze -F "file=@examples/sample_ledger.c
 | Component | Service | Notes |
 |---|---|---|
 | API (FastAPI) | **Vercel** serverless (Hobby) | Thin front door: enqueue / status / report. 4.5MB request body limit → 4MB dataset cap |
-| Async worker | **Hugging Face Docker Space** (free CPU) | Long-running Celery worker + sandbox + WeasyPrint — things serverless can't run |
+| Async worker | **Render** web service (free, Docker) | Long-running Celery worker + sandbox + WeasyPrint — things serverless can't run. Sleeps when idle; the API wakes it |
 | Broker / state / blobs | **Upstash Redis** (free tier) | Celery broker, job status, and report bytes with TTL — nothing touches local disk |
 | LLM | **Google Gemini API** (free tier) | `gemini-2.5-flash` default, env-configurable (`GEMINI_MODEL`); free key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
 
-**Why not everything on Vercel?** Serverless functions can't host a persistent Celery worker, can't run multi-minute jobs reliably, and don't ship WeasyPrint's system libraries (Pango/Cairo). Splitting the thin async API (Vercel) from the heavy worker (HF Space) keeps the whole thing free *and* honest about the async job pattern.
+**Why not everything on Vercel?** Serverless functions can't host a persistent Celery worker, can't run multi-minute jobs reliably, and don't ship WeasyPrint's system libraries (Pango/Cairo). Splitting the thin async API (Vercel) from the heavy worker (Render) keeps the whole thing free *and* honest about the async job pattern.
 
 **Why Redis for report storage?** Both Vercel and free container hosts have ephemeral filesystems — anything on local disk is lost on restart. Reports/charts live in Redis with a 24h TTL (charts are embedded in the HTML as base64, so a report is a single blob).
 
@@ -140,19 +140,19 @@ celery -A worker.tasks worker --loglevel=info --pool=solo   # terminal 2 (--pool
 
 ### 1. Upstash Redis
 
-1. Create a free database at [upstash.com](https://upstash.com) → copy the `rediss://default:...@....upstash.io:6379` URL.
+Create a free database and keep its `rediss://default:...@....upstash.io:6379` URL. Either:
+- at [upstash.com](https://upstash.com), or
+- from the Vercel project: `vercel integration add upstash/upstash-kv`. This stores the URL as `KV_URL`; the app reads `REDIS_URL`, so add that too (step 3).
 
-### 2. Worker → Hugging Face Docker Space
+### 2. Worker → Render
 
-1. Create a new **Docker** Space at [huggingface.co/spaces](https://huggingface.co/spaces) (free CPU basic).
-2. Push this repo's contents to the Space, renaming `Dockerfile.worker` → `Dockerfile` (HF expects it at the root):
+[render.yaml](render.yaml) describes the worker as a free Docker web service built from `Dockerfile.worker`.
 
-```bash
-cp Dockerfile.worker Dockerfile && git add Dockerfile && git push space main
-```
+1. In Render, choose **New → Blueprint** and pick this repository.
+2. Paste the Upstash URL as `REDIS_URL` when asked. Optionally add `GEMINI_API_KEY` under the service's **Environment** tab. Without it, questions fail with a clear message and expense reports use rule-based commentary.
+3. The service serves a trivial health page on its port while the Celery worker runs in the foreground.
 
-3. In Space **Settings → Variables and secrets**, set `GEMINI_API_KEY` and `REDIS_URL` (the **same** Upstash URL the API uses).
-4. The Space serves a trivial health page on port 7860 while the Celery worker runs in the foreground. Note: free Spaces pause after ~48h without traffic — a free cron ping (e.g. [cron-job.org](https://cron-job.org)) keeps it warm.
+The free plan sleeps after 15 minutes without HTTP traffic and takes about a minute to wake. Set `WORKER_WAKE_URL` on the API (step 3) and the API pings the worker whenever none has checked in: when a job is queued, and on every `/healthz` call, which the web page makes every 30 seconds while it is open. A Hugging Face Docker Space also works (rename `Dockerfile.worker` to `Dockerfile`), but Docker Spaces on free CPU now need a PRO subscription.
 
 ### 3. API → Vercel
 
@@ -160,6 +160,7 @@ cp Dockerfile.worker Dockerfile && git add Dockerfile && git push space main
 npm i -g vercel
 vercel                        # from the repo root — vercel.json routes everything to api/index.py
 vercel env add REDIS_URL      # the same Upstash URL (required: without it every job call returns 503)
+vercel env add WORKER_WAKE_URL   # the worker's URL, e.g. https://<name>.onrender.com/
 vercel --prod                 # env vars only apply to deployments made after they're added
 ```
 
@@ -169,11 +170,12 @@ The Vercel bundle installs only the slim [requirements.txt](requirements.txt); h
 
 ```bash
 curl -s https://<your-app>.vercel.app/healthz
-# {"ok": true, "redis": true, "worker": {"online": true, "last_seen_seconds": 12.3}, ...}
+# {"ok": true, "redis": true, "worker": {"online": true, "last_seen_seconds": 12.3, "llm": true, "waking": false}, ...}
 ```
 
 - `redis: false` (HTTP 503): the API can't reach Redis. `REDIS_URL` is missing or wrong on Vercel.
-- `worker.online: false`: Redis is fine but no worker has checked in during the last 2 minutes. Jobs will wait in the queue. Check that the Space is running and uses the same `REDIS_URL`.
+- `worker.online: false`: Redis is fine but no worker has checked in during the last 2 minutes. Jobs will wait in the queue. `waking: true` means the API has just pinged a sleeping worker; give it a minute. If it stays offline, check that the Render service is running and uses the same `REDIS_URL`.
+- `worker.llm: false`: the worker has no `GEMINI_API_KEY`. Expense reports fall back to rule-based commentary; questions fail until a key is set.
 
 The worker writes a heartbeat key every 30 seconds. It also polls the broker every 10 seconds instead of Celery's default of 1 second, and runs without gossip, mingle and heartbeat events. This keeps idle Redis traffic low on a metered free tier (tune with `BROKER_POLL_SECONDS`).
 
@@ -234,7 +236,7 @@ graph TD
     Root --> Ledger["ledger/ — expense-ledger template: loader, fixed sandbox analysis, pipeline, CLI"]
     Root --> Report["report/ — Jinja2 &#8594; HTML &#8594; PDF (WeasyPrint)"]
     Root --> API["api/ — FastAPI + Celery producer + Redis storage + web UI (Vercel-deployable)"]
-    Root --> WorkerDir["worker/ — Celery consumer task + HF Space entrypoint"]
+    Root --> WorkerDir["worker/ — Celery consumer task + container entrypoint"]
     Root --> Eval["eval/ — dataset generator, generalization eval, grounding audit"]
     Root --> Tests["tests/ — sandbox security, grounding logic, report rendering, ledger template"]
     Root --> Examples["examples/ — sample ledger CSV + the report generated from it"]
@@ -246,7 +248,7 @@ graph TD
 
 - Subprocess sandbox vs. real per-run isolation (see above) — Docker-per-run/gVisor is the upgrade path.
 - 4MB dataset cap (Vercel request body limit). Larger datasets → presigned uploads to Cloudflare R2 (free 10GB) and pass a URL instead.
-- Free HF Spaces sleep after ~48h idle; Vercel Hobby functions cold-start. Both are cold-start, not correctness, issues.
+- Render's free worker sleeps after 15 minutes idle, so the first job after a quiet spell waits about a minute while it wakes; Vercel Hobby functions cold-start. Both are cold-start, not correctness, issues.
 - Grounding verification is numeric-only; qualitative claims ("strong correlation") are not machine-checked.
 - One worker = serial reports. Celery makes horizontal scaling trivial when there's budget for it.
 - Ledger template: amounts are summed as given, with no currency conversion, so use one currency per ledger. Ambiguous dates such as 03/04/2026 are read day-first. Categories are taken from the ledger, not re-classified.

@@ -1,0 +1,28 @@
+# Render Blueprint for the Celery worker. The API stays on Vercel; both share one Upstash Redis.
+# The free plan sleeps after 15 minutes without HTTP traffic. The API wakes it when needed:
+# set WORKER_WAKE_URL on Vercel to this service's URL (see README > Deployment).
+services:
+  - type: web
+    name: data-analyst-agent-worker
+    runtime: docker
+    plan: free
+    region: virginia          # same area as Vercel's default (iad1) and the Upstash database
+    dockerfilePath: ./Dockerfile.worker
+    dockerContext: .
+    healthCheckPath: /
+    buildFilter:              # only rebuild when something the worker runs changes
+      paths:
+        - agents/**
+        - sandbox/**
+        - report/**
+        - ledger/**
+        - api/**
+        - worker/**
+        - config.py
+        - requirements*.txt
+        - Dockerfile.worker
+    envVars:
+      - key: REDIS_URL        # the same Upstash rediss:// URL the API uses
+        sync: false
+      - key: CELERY_CONCURRENCY
+        value: "1"            # the free instance has 512 MB of RAM

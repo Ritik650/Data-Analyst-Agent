@@ -33,7 +33,7 @@ log = logging.getLogger(__name__)
 def _heartbeat_loop(name: str, stop: threading.Event) -> None:
     while not stop.is_set():
         try:
-            storage.beat(name)
+            storage.beat(name, llm=config.llm_configured())
         except Exception as exc:  # Redis blip: keep the worker alive, try again next tick
             log.warning("heartbeat failed: %s", exc)
         stop.wait(config.WORKER_HEARTBEAT_SECONDS)
@@ -76,6 +76,11 @@ def run_analysis(self, job_id: str, suffix: str, template: str | None = None,
         from report.generate_report import render_html, render_ledger_html, render_pdf
 
         if template == "ledger":
+            if use_llm and not config.llm_configured():
+                # No Gemini key on this worker: the ledger template has a rule-based writer,
+                # so use it rather than fail the whole report.
+                use_llm = False
+                notify("No Gemini key on the worker: using rule-based commentary", 3)
             payload = run_ledger_report(
                 dataset_path, month, use_llm=use_llm,
                 dataset_name=state.get("filename", f"dataset{suffix}"),

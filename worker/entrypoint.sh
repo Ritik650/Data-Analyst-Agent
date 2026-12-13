@@ -1,7 +1,8 @@
 #!/bin/sh
 # Worker container entrypoint.
-# Hugging Face Docker Spaces expect an HTTP listener on $PORT (default 7860) to
-# consider the Space healthy — serve a trivial one alongside the Celery worker.
+# Container hosts (Render web services, Hugging Face Docker Spaces) expect an HTTP
+# listener on $PORT to consider the service healthy, and Render's free tier wakes a
+# sleeping service when that port gets a request. Serve a trivial page alongside Celery.
 mkdir -p /tmp/health && echo "worker alive" > /tmp/health/index.html
 python -m http.server "${PORT:-7860}" --directory /tmp/health &
 

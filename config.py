@@ -21,6 +21,16 @@ WORKER_STALE_SECONDS = int(os.getenv("WORKER_STALE_SECONDS", "120"))
 # Not needed for the built-in web UI, which is served from the API's own origin.
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
 
+# Free hosts (Render's free tier) put the worker to sleep when it gets no HTTP traffic. Set this
+# to the worker's public URL and the API pings it whenever no worker has checked in, which wakes
+# it up. Leave it empty for an always-on worker.
+WORKER_WAKE_URL = os.getenv("WORKER_WAKE_URL", "").strip()
+
+
+def llm_configured() -> bool:
+    """True if this process has a Gemini key (read at call time, like agents/llm.py does)."""
+    return bool(os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"))
+
 # Job / report lifecycle
 REPORT_TTL_SECONDS = int(os.getenv("REPORT_TTL_SECONDS", "86400"))  # 24h
 MAX_DATASET_BYTES = int(os.getenv("MAX_DATASET_BYTES", str(4 * 1024 * 1024)))  # Vercel body limit is 4.5MB
