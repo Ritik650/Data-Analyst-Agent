@@ -24,3 +24,20 @@ jobs:
 
       - name: Run tests
         run: pytest -v
+
+  api-slim:
+    # Vercel installs only requirements.txt, so check that alone can load the API
+    # and the Redis transport Celery uses to enqueue jobs.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install the API's dependencies only
+        run: pip install -r requirements.txt
+
+      - name: Import the API and the Redis transport
+        run: python -c "import api.index, kombu.transport.redis"
