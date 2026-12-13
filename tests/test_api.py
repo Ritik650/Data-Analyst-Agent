@@ -92,6 +92,17 @@ def test_analyze_rule_commentary_reaches_the_worker(fake_redis, monkeypatch, cli
     assert client.get(f"/status/{r.json()['job_id']}").json()["status"] == "queued"
 
 
+def test_analyze_sends_a_chosen_sheet_only_for_excel(fake_redis, monkeypatch, client):
+    sent = []
+    monkeypatch.setattr(main.celery_app, "send_task", lambda name, args, kwargs: sent.append(kwargs))
+    question = {"problem": "Which month had the highest revenue?"}
+    client.post("/analyze", files={"file": ("w.xlsx", b"x")}, data={**question, "sheet": " Monthly "})
+    client.post("/analyze", files={"file": ("w.xlsx", b"x")}, data=question)
+    client.post("/analyze", files={"file": ("d.csv", b"a,b\n1,2\n")}, data={**question, "sheet": "Monthly"})
+    assert sent[0]["sheet"] == "Monthly"
+    assert "sheet" not in sent[1] and "sheet" not in sent[2]   # older workers still accept these
+
+
 def test_analyze_rejects_unknown_commentary(fake_redis, client):
     r = client.post("/analyze", files={"file": ("l.csv", b"a,b\n1,2\n")},
                     data={"template": "ledger", "commentary": "poetry"})
@@ -182,6 +193,35 @@ def test_analyze_wakes_the_worker_when_none_is_online(fake_redis, wake_pings, mo
     r = client.post("/analyze", files={"file": ("l.csv", SAMPLE_LEDGER.read_bytes())},
                     data={"template": "ledger"})
     assert r.status_code == 202 and wake_pings == ["https://worker.example/"]
+
+
+def test_worker_reads_the_ledger_from_the_chosen_excel_sheet(fake_redis, tmp_path):
+    import openpyxl
+    import pandas as pd
+    from worker.tasks import run_analysis
+
+    wb = openpyxl.Workbook()
+    wb.active.title = "Notes"
+    wb.active.append(["Exported from the accounts system"])
+    ws = wb.create_sheet("June")
+    ws.append(["Expenses, June 2026"])
+    ws.append([])
+    rows = pd.read_csv(SAMPLE_LEDGER)
+    ws.append(list(rows.columns))
+    for record in rows.itertuples(index=False):
+        ws.append(list(record))
+    path = tmp_path / "ledger.xlsx"
+    wb.save(path)
+
+    storage.save_blob("job4", "dataset.xlsx", path.read_bytes())
+    storage.init_job("job4", problem="Monthly expense report", filename="ledger.xlsx")
+    run_analysis("job4", ".xlsx", template="ledger", use_llm=False, sheet="june")
+
+    state = storage.get_status("job4")
+    assert state["status"] == "done", state.get("error")
+    result = storage.get_json("job4", "result")
+    assert result["dataset"]["sheet"] == "June" and result["dataset"]["skipped_count"] == 0
+    assert "sheet <strong>June</strong>" in storage.get_blob("job4", "report_html").decode("utf-8")
 
 
 def test_ledger_job_without_a_gemini_key_falls_back_to_rule_based(fake_redis, monkeypatch):

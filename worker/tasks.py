@@ -49,7 +49,8 @@ def _start_heartbeat(sender=None, **_kwargs) -> None:
 
 @celery_app.task(name=TASK_RUN_ANALYSIS, bind=True)
 def run_analysis(self, job_id: str, suffix: str, template: str | None = None,
-                 month: str | None = None, use_llm: bool = True) -> None:
+                 month: str | None = None, use_llm: bool = True,
+                 sheet: str | None = None) -> None:
     state = storage.get_status(job_id)
     if state is None:
         return  # job expired before a worker picked it up
@@ -84,7 +85,7 @@ def run_analysis(self, job_id: str, suffix: str, template: str | None = None,
             payload = run_ledger_report(
                 dataset_path, month, use_llm=use_llm,
                 dataset_name=state.get("filename", f"dataset{suffix}"),
-                status_cb=notify,
+                status_cb=notify, sheet=sheet,
             )
             html = render_ledger_html(payload)
         else:
@@ -92,7 +93,7 @@ def run_analysis(self, job_id: str, suffix: str, template: str | None = None,
                 dataset_path=dataset_path,
                 problem_statement=state["problem"],
                 dataset_name=state.get("filename", f"dataset{suffix}"),
-                status_cb=notify,
+                status_cb=notify, sheet=sheet,
             )
             html = render_html(payload)
         storage.save_blob(job_id, "report_html", html.encode("utf-8"))

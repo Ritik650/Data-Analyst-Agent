@@ -24,6 +24,7 @@ def main(argv=None) -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("ledger", type=Path, help="CSV or Excel file with date, vendor, category, amount")
     parser.add_argument("--month", help="report month as YYYY-MM (default: latest month in the ledger)")
+    parser.add_argument("--sheet", help="Excel sheet to read (default: the sheet with the ledger columns)")
     parser.add_argument("--currency", help="currency label shown in the report, e.g. INR")
     parser.add_argument("--top", type=int, default=10, help="vendors / transactions to list (default 10)")
     parser.add_argument("--no-llm", action="store_true", help="rule-based commentary instead of Gemini")
@@ -33,7 +34,7 @@ def main(argv=None) -> int:
 
     try:
         payload = run_ledger_report(args.ledger, args.month, use_llm=not args.no_llm, top_n=args.top,
-                                    currency=args.currency,
+                                    currency=args.currency, sheet=args.sheet,
                                     status_cb=lambda stage, pct: print(f"  [{pct:3d}%] {stage}", file=sys.stderr))
     except LedgerError as e:
         print(f"error: {e}", file=sys.stderr)

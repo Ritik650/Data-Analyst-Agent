@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -12,25 +13,38 @@ from typing import Callable
 import pandas as pd
 
 from agents import coder, critic, planner
+from sandbox import tables
 
 StatusCallback = Callable[[str, int], None]  # (stage_description, progress 0-100)
 
 
-def _load_dataframe(dataset_path: str | Path) -> pd.DataFrame:
-    path = Path(dataset_path)
-    if path.suffix.lower() in (".xlsx", ".xls"):
-        return pd.read_excel(path)
-    return pd.read_csv(path)
-
-
 def run_pipeline(dataset_path: str | Path, problem_statement: str,
                  dataset_name: str = "dataset",
-                 status_cb: StatusCallback | None = None) -> dict:
-    """Run the full analysis pipeline. Returns the report payload dict."""
-    notify = status_cb or (lambda stage, progress: None)
+                 status_cb: StatusCallback | None = None,
+                 sheet: str | None = None) -> dict:
+    """Run the full analysis pipeline. Returns the report payload dict.
 
+    For an Excel workbook, the table to analyse is ``sheet`` if given, otherwise the sheet
+    whose name and columns best match the question. It is saved as CSV for the sandbox,
+    so the agents and the generated code all see the same rows.
+    """
+    notify = status_cb or (lambda stage, progress: None)
     notify("Loading dataset", 5)
-    df = _load_dataframe(dataset_path)
+    path = Path(dataset_path)
+    if path.suffix.lower() not in tables.EXCEL_SUFFIXES:
+        return _run(path, pd.read_csv(path), None, problem_statement, dataset_name, notify)
+
+    table = tables.load_excel_table(path, sheet=sheet, question=problem_statement)
+    notify(f"Loading dataset: sheet '{table.sheet}'", 6)
+    with tempfile.TemporaryDirectory(prefix="dataset_") as tmp:
+        csv_path = Path(tmp) / "dataset.csv"
+        table.df.to_csv(csv_path, index=False)
+        return _run(csv_path, pd.read_csv(csv_path), table.sheet, problem_statement,
+                    dataset_name, notify)
+
+
+def _run(dataset_path: Path, df: pd.DataFrame, sheet: str | None, problem_statement: str,
+         dataset_name: str, notify: StatusCallback) -> dict:
     schema_summary = planner.describe_dataset(df)
 
     notify("Planning analysis", 10)
@@ -84,6 +98,7 @@ def run_pipeline(dataset_path: str | Path, problem_statement: str,
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "dataset": {
             "filename": dataset_name,
+            "sheet": sheet,
             "rows": int(len(df)),
             "cols": int(len(df.columns)),
             "columns": [{"name": c, "dtype": str(t)} for c, t in df.dtypes.items()],

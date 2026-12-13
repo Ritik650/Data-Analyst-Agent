@@ -57,7 +57,7 @@
 
 <h1>{{ title }}</h1>
 <p class="meta">
-  Ledger: <strong>{{ dataset.filename }}</strong> · {{ dataset.used_rows }} transactions from
+  Ledger: <strong>{{ dataset.filename }}</strong>{% if dataset.sheet %}, sheet <strong>{{ dataset.sheet }}</strong>{% endif %} · {{ dataset.used_rows }} transactions from
   {{ dataset.first_month }} to {{ dataset.last_month }}{% if currency %} · Amounts in {{ currency }}{% endif %}
   · Compared with {{ prev_month_label }} · Generated {{ generated_at }}
 </p>

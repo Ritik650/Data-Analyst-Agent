@@ -65,7 +65,8 @@ SERVICE_INFO = {
         "GET /": "web UI (in a browser)",
         "POST /analyze": "multipart form: file=<csv/xlsx>, problem=<text> -> {job_id}; "
                          "or template=ledger (+ optional month=YYYY-MM, commentary=ai|rule) "
-                         "for a monthly expense report",
+                         "for a monthly expense report. Optional sheet=<name> picks an Excel "
+                         "sheet; by default the one matching the question or ledger is used",
         "GET /status/{job_id}": "job state + progress",
         "GET /report/{job_id}?format=html|pdf|json": "finished report",
         "GET /healthz": "API, Redis and worker health",
@@ -134,7 +135,7 @@ def sample(name: str):
 @app.post("/analyze", status_code=202)
 async def analyze(file: UploadFile = File(...), problem: str = Form(""),
                   template: str = Form(""), month: str = Form(""),
-                  commentary: str = Form("ai")):
+                  commentary: str = Form("ai"), sheet: str = Form("")):
     suffix = Path(file.filename or "upload.csv").suffix.lower()
     if suffix not in ALLOWED_EXTENSIONS:
         raise HTTPException(400, f"Unsupported file type '{suffix}'. Use CSV or Excel.")
@@ -161,6 +162,8 @@ async def analyze(file: UploadFile = File(...), problem: str = Form(""),
     kwargs = {"template": template or None, "month": month.strip() or None}
     if commentary == "rule":
         kwargs["use_llm"] = False  # only sent when needed, so older workers still accept the task
+    if sheet.strip() and suffix in (".xlsx", ".xls"):
+        kwargs["sheet"] = sheet.strip()[:100]  # likewise
     celery_app.send_task(TASK_RUN_ANALYSIS, args=[job_id, suffix], kwargs=kwargs)
     if storage.worker_last_seen() is None:
         wake_worker()
