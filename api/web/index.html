@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data-Analyst Agent</title>
+<meta name="description" content="Upload a CSV or Excel file, ask a question, and get a report where every number comes from code that actually ran.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231C2A39'/%3E%3Cpath d='M8 22V14M14 22V9M20 22v-6M26 22V12' stroke='%23EEF2EA' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,650;12..96,750&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #EEF2EA;
+    --sheet: #FAFBF7;
+    --rule: #CBD6C3;
+    --rule-soft: #DFE7D9;
+    --ink: #1C2A39;
+    --ink-soft: #55635A;
+    --blue: #2B4C7E;
+    --verified: #2D6A4F;
+    --verified-bg: #E3EFE6;
+    --red: #B42318;
+    --red-bg: #F8E6E3;
+    --radius-sheet: 14px;
+    --radius-ctl: 8px;
+    --font: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 400 16px/1.55 var(--font); font-variant-numeric: tabular-nums;
+  }
+  a { color: var(--blue); }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 28px 20px 80px; }
+
+  /* masthead */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 17px; text-decoration: none; color: var(--ink); }
+  .brand svg { flex: none; }
+  .health { display: flex; gap: 14px; font-size: 13.5px; color: var(--ink-soft); list-style: none; margin: 0; padding: 0; }
+  .health li { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rule); flex: none; }
+  .dot.ok { background: var(--verified); }
+  .dot.bad { background: var(--red); }
+
+  h1 {
+    font-size: clamp(34px, 6.2vw, 54px); line-height: 1.04; letter-spacing: -0.025em;
+    font-weight: 750; font-variation-settings: "opsz" 96; margin: 44px 0 14px; max-width: 15ch;
+  }
+  .lede { font-size: 18px; color: var(--ink-soft); max-width: 58ch; margin: 0 0 32px; }
+
+  .banner { border-radius: var(--radius-ctl); padding: 12px 16px; margin: 0 0 20px; font-size: 15px; }
+  .banner.bad { background: var(--red-bg); color: #6E140D; border: 1px solid #EBC3BD; }
+  .banner.warn { background: #F5EEDC; color: #5C4310; border: 1px solid #E5D5AE; }
+  .banner strong { font-weight: 650; }
+
+  /* the sheet: a ruled ledger page */
+  .sheet {
+    background: var(--sheet);
+    border: 1px solid var(--rule); border-radius: var(--radius-sheet);
+    box-shadow: 0 1px 0 var(--rule), 0 18px 40px -28px rgba(28, 42, 57, .35);
+    padding: 24px 28px 28px 76px; position: relative;
+  }
+  .sheet::before { /* the red margin line of a ledger page; content starts to its right */
+    content: ""; position: absolute; top: 0; bottom: 0; left: 52px; width: 1px; background: rgba(180, 35, 24, .28);
+    pointer-events: none;
+  }
+  .sheet > * { position: relative; }
+  @media (max-width: 560px) { .sheet::before { display: none; } .sheet { padding: 18px 16px 22px; } }
+
+  fieldset { border: 0; padding: 0; margin: 0; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 0; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius-ctl); padding: 3px; }
+  .modes input { position: absolute; opacity: 0; pointer-events: none; }
+  .modes label { text-align: center; padding: 9px 10px; border-radius: 6px; cursor: pointer; font-weight: 500; font-size: 15px; color: var(--ink-soft); }
+  .modes input:checked + label { background: var(--ink); color: var(--sheet); }
+  .modes input:focus-visible + label { outline: 3px solid var(--blue); outline-offset: 1px; }
+
+  .field { margin-top: 20px; }
+  .field > .lbl { display: block; font-weight: 650; margin-bottom: 6px; }
+  .hint { font-size: 14px; color: var(--ink-soft); margin: 6px 0 0; }
+
+  .drop {
+    display: block; border: 2px dashed var(--rule); border-radius: var(--radius-ctl); background: rgba(250, 251, 247, .85);
+    padding: 26px 18px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--blue); background: #F1F4F8; }
+  .drop .big { font-size: 17px; font-weight: 600; }
+  .drop .small { font-size: 14px; color: var(--ink-soft); }
+  .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .drop:focus-within { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .file-card { display: flex; align-items: flex-start; gap: 12px; text-align: left; }
+  .file-card svg { flex: none; margin-top: 2px; }
+  .file-card .name { font-weight: 650; word-break: break-all; }
+  .file-card .meta { font-size: 14px; color: var(--ink-soft); }
+  .cols { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .cols span { font-size: 13px; background: var(--paper); border: 1px solid var(--rule); border-radius: 999px; padding: 1px 9px; }
+  .linkbtn { background: none; border: 0; padding: 0; color: var(--blue); font: inherit; font-size: 14.5px; text-decoration: underline; cursor: pointer; }
+
+  textarea, input[type=month] {
+    width: 100%; font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--rule);
+    border-radius: var(--radius-ctl); padding: 10px 12px;
+  }
+  textarea { min-height: 96px; resize: vertical; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+  .radios label { display: flex; gap: 8px; align-items: baseline; margin: 4px 0; cursor: pointer; }
+  .radios small { color: var(--ink-soft); }
+  .examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .examples button { font: inherit; font-size: 13.5px; background: var(--paper); border: 1px solid var(--rule); color: var(--ink); border-radius: 999px; padding: 3px 11px; cursor: pointer; }
+  .examples button:hover { border-color: var(--ink-soft); }
+
+  .actions { display: flex; align-items: center; gap: 16px; margin-top: 24px; flex-wrap: wrap; }
+  .btn {
+    font: inherit; font-weight: 650; font-size: 16px; border-radius: var(--radius-ctl); padding: 11px 20px; cursor: pointer;
+    border: 1px solid var(--ink); background: var(--ink); color: var(--sheet); text-decoration: none; display: inline-block;
+  }
+  .btn:hover { background: #0F1A26; }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .btn.quiet { background: transparent; color: var(--ink); border-color: var(--rule); }
+  .btn.quiet:hover { border-color: var(--ink-soft); background: var(--sheet); }
+  .err { color: var(--red); font-size: 14.5px; }
+
+  /* job panel */
+  .job { margin-top: 36px; }
+  .job h2 { font-size: 24px; letter-spacing: -0.01em; margin: 0 0 4px; font-weight: 700; }
+  .job .q { color: var(--ink-soft); margin: 0 0 18px; max-width: 64ch; }
+  .trace { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+  .trace li {
+    display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: start;
+    padding: 9px 0; border-bottom: 1px solid var(--rule-soft); color: var(--ink-soft);
+  }
+  .trace li:last-child { border-bottom: 0; }
+  .trace .mark {
+    width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--rule); display: grid; place-items: center;
+    font-size: 13px; font-weight: 650; background: var(--sheet);
+  }
+  .trace li.done { color: var(--ink); }
+  .trace li.done .mark { background: var(--verified); border-color: var(--verified); color: #fff; }
+  .trace li.active { color: var(--ink); font-weight: 600; }
+  .trace li.active .mark { border-color: var(--blue); color: var(--blue); animation: pulse 1.6s ease-in-out infinite; }
+  .trace li.failed .mark { background: var(--red); border-color: var(--red); color: #fff; }
+  .trace .detail { display: block; font-weight: 400; font-size: 14px; color: var(--ink-soft); }
+  .trace .t { font-size: 13.5px; color: var(--ink-soft); font-weight: 400; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(43, 76, 126, .14); } }
+  .bar { height: 6px; background: var(--rule-soft); border-radius: 999px; overflow: hidden; margin: 6px 0 18px; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .5s ease; }
+  .bar.done > i { background: var(--verified); }
+  .bar.failed > i { background: var(--red); }
+
+  .verdict { margin: 26px 0 8px; display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; align-items: baseline; }
+  .verdict .num { font-size: clamp(40px, 8vw, 64px); font-weight: 750; letter-spacing: -0.03em; line-height: 1; color: var(--verified); font-variation-settings: "opsz" 96; }
+  .verdict .num.partial { color: var(--red); }
+  .verdict .what { font-size: 17px; max-width: 40ch; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0; margin: 18px 0 22px; border-top: 1px solid var(--rule); }
+  .facts div { padding: 10px 14px 10px 0; border-bottom: 1px solid var(--rule-soft); font-size: 15px; }
+  .facts b { font-weight: 650; display: block; font-size: 19px; }
+  .downloads { display: flex; flex-wrap: wrap; gap: 10px; }
+  .preview { margin-top: 26px; border: 1px solid var(--rule); border-radius: var(--radius-sheet); overflow: hidden; background: #fff; }
+  .preview iframe { display: block; width: 100%; height: 72vh; min-height: 520px; border: 0; }
+  .failure { background: var(--red-bg); border: 1px solid #EBC3BD; border-radius: var(--radius-ctl); padding: 14px 16px; margin-top: 8px; color: #6E140D; }
+  .failure pre { white-space: pre-wrap; font-size: 12.5px; max-height: 260px; overflow: auto; margin: 10px 0 0; }
+
+  .recent { margin-top: 52px; }
+  .recent h2 { font-size: 19px; font-weight: 700; margin: 0 0 8px; }
+  .recent ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--rule); }
+  .recent li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rule-soft); align-items: baseline; }
+  .recent button { font: inherit; text-align: left; background: none; border: 0; padding: 0; color: var(--ink); cursor: pointer; font-weight: 600; }
+  .recent button:hover { color: var(--blue); text-decoration: underline; }
+  .recent .when { font-size: 13.5px; color: var(--ink-soft); white-space: nowrap; }
+  .recent .sub { display: block; font-weight: 400; font-size: 14px; color: var(--ink-soft); }
+  .empty { color: var(--ink-soft); font-size: 15px; }
+
+  footer { margin-top: 56px; font-size: 14px; color: var(--ink-soft); }
+  [hidden] { display: none !important; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./">
+      <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1C2A39"/><path d="M8 22V14M14 22V9M20 22v-6M26 22V12" stroke="#EEF2EA" stroke-width="3" stroke-linecap="round"/></svg>
+      Data-Analyst Agent
+    </a>
+    <ul class="health" aria-label="Service status">
+      <li><span class="dot" id="dot-api"></span>API</li>
+      <li><span class="dot" id="dot-redis"></span>Job storage</li>
+      <li><span class="dot" id="dot-worker"></span>Worker</li>
+    </ul>
+  </header>
+
+  <h1>Ask your data a question.</h1>
+  <p class="lede">Upload a CSV or Excel file and say what you want to know. The agent writes and runs the analysis code, then checks every number in its write-up against what that code printed. Numbers it can't trace are flagged.</p>
+
+  <div id="banner" class="banner" hidden role="status"></div>
+
+  <form id="form" class="sheet" novalidate>
+    <fieldset>
+      <legend class="sr">Report type</legend>
+      <div class="modes">
+        <input type="radio" name="mode" id="mode-q" value="question" checked><label for="mode-q">Answer a question</label>
+        <input type="radio" name="mode" id="mode-l" value="ledger"><label for="mode-l">Monthly expense report</label>
+      </div>
+    </fieldset>
+
+    <div class="field">
+      <span class="lbl" id="file-lbl">Dataset</span>
+      <label class="drop" id="drop" aria-labelledby="file-lbl">
+        <input type="file" id="file" accept=".csv,.xlsx,.xls">
+        <div id="drop-empty">
+          <div class="big">Drop a CSV or Excel file here, or click to choose one</div>
+          <div class="small" id="limit-text">Up to 4 MB</div>
+        </div>
+        <div id="drop-file" class="file-card" hidden>
+          <svg width="28" height="34" viewBox="0 0 28 34" aria-hidden="true"><path d="M2 2h16l8 8v22H2z" fill="#fff" stroke="#1C2A39" stroke-width="2" stroke-linejoin="round"/><path d="M18 2v8h8" fill="none" stroke="#1C2A39" stroke-width="2" stroke-linejoin="round"/><path d="M7 17h14M7 22h14M7 27h9" stroke="#2D6A4F" stroke-width="2"/></svg>
+          <div>
+            <div class="name" id="file-name"></div>
+            <div class="meta" id="file-meta"></div>
+            <div class="cols" id="file-cols"></div>
+          </div>
+        </div>
+      </label>
+      <p class="hint" id="file-hint">No file handy? <button type="button" class="linkbtn" id="use-sample">Use the sample expense ledger</button></p>
+      <p class="err" id="file-err" hidden></p>
+    </div>
+
+    <div class="field" id="question-field">
+      <label class="lbl" for="problem">What do you want to know?</label>
+      <textarea id="problem" placeholder="Which regions and months drive revenue, and where should we focus next quarter?"></textarea>
+      <div class="examples" aria-label="Example questions">
+        <button type="button" data-q="What are the main drivers of the target column? Rank them and show how strong each one is.">Main drivers</button>
+        <button type="button" data-q="Summarise this dataset: key distributions, missing values, outliers and the most notable relationships between columns.">Quick overview</button>
+        <button type="button" data-q="How has the main metric changed over time? Point out trends, seasonality and any unusual months.">Trends over time</button>
+        <button type="button" data-q="Compare the groups in this dataset. Which segments perform best and worst, and by how much?">Compare segments</button>
+      </div>
+    </div>
+
+    <div class="field" id="ledger-field" hidden>
+      <div class="row">
+        <div>
+          <label class="lbl" for="month">Month to report</label>
+          <input type="month" id="month">
+          <p class="hint">Leave empty for the latest month in the file.</p>
+        </div>
+        <div class="radios" role="radiogroup" aria-labelledby="commentary-lbl">
+          <span class="lbl" id="commentary-lbl">Commentary</span>
+          <label><input type="radio" name="commentary" value="ai" checked><span>Written by AI <small>(Gemini, then checked)</small></span></label>
+          <label><input type="radio" name="commentary" value="rule"><span>Rule-based <small>(no AI, fastest)</small></span></label>
+        </div>
+      </div>
+      <p class="hint">The ledger needs date, vendor, category and amount columns. Common names like payee, merchant, account and debit work too.</p>
+    </div>
+
+    <div class="actions">
+      <button class="btn" type="submit" id="submit">Start analysis</button>
+      <span class="err" id="submit-err" role="alert"></span>
+    </div>
+  </form>
+
+  <section class="job" id="job" hidden aria-live="polite">
+    <h2 id="job-title"></h2>
+    <p class="q" id="job-q"></p>
+    <div class="bar" id="bar"><i></i></div>
+    <ol class="trace" id="trace"></ol>
+    <div id="result"></div>
+  </section>
+
+  <section class="recent" aria-labelledby="recent-h">
+    <h2 id="recent-h">Recent reports</h2>
+    <ul id="recent"></ul>
+    <p class="empty" id="recent-empty">Reports you run in this browser show up here for 24 hours.</p>
+  </section>
+
+  <footer>
+    Reports and uploads are deleted after 24 hours. Built on a FastAPI + Celery pipeline: see the <a href="docs">API docs</a> or the <a href="https://github.com/Ritik650/Data-Analyst-Agent">source on GitHub</a>.
+  </footer>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const params = new URLSearchParams(location.search);
+  const API = (params.get("api") || "").replace(/\/$/, "");
+  const url = (p) => API + p;
+  const $ = (id) => document.getElementById(id);
+
+  let maxBytes = 4 * 1024 * 1024;
+  let health = { redis: null, worker: null };
+  let currentFile = null;
+  let pollTimer = null;
+  let activeJob = null;
+
+  // ---------- storage (best effort: some contexts block it) ----------
+  const RECENT_KEY = "daa.recent.v1";
+  const loadRecent = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch { return []; } };
+  const saveRecent = (list) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 12))); } catch {} };
+  function rememberJob(job) {
+    const list = loadRecent().filter((j) => j.id !== job.id);
+    list.unshift(job); saveRecent(list); renderRecent();
+  }
+  function patchRecent(id, fields) {
+    const list = loadRecent(); const j = list.find((x) => x.id === id);
+    if (j) { Object.assign(j, fields); saveRecent(list); renderRecent(); }
+  }
+
+  // ---------- health ----------
+  function setDot(id, state) { const d = $(id); d.className = "dot" + (state === true ? " ok" : state === false ? " bad" : ""); }
+  function showBanner(kind, html) { const b = $("banner"); b.className = "banner " + kind; b.innerHTML = html; b.hidden = !html; }
+  async function checkHealth() {
+    try {
+      const r = await fetch(url("/healthz"), { cache: "no-store" });
+      const h = await r.json().catch(() => ({}));
+      setDot("dot-api", true);
+      health.redis = !!h.redis;
+      health.worker = h.worker ? !!h.worker.online : null;
+      setDot("dot-redis", health.redis);
+      setDot("dot-worker", health.redis ? health.worker : null);
+      if (h.limits && h.limits.max_upload_bytes) {
+        maxBytes = h.limits.max_upload_bytes;
+        $("limit-text").textContent = `CSV, XLSX or XLS, up to ${fmtBytes(maxBytes)}`;
+      }
+      if (!health.redis) {
+        showBanner("bad", "<strong>New analyses can't start right now.</strong> The API can't reach its job storage (Redis). Check that <code>REDIS_URL</code> is set on the deployment.");
+      } else if (health.worker === false) {
+        showBanner("warn", "<strong>No worker is online.</strong> You can still submit, but jobs wait in the queue until a worker starts. A sleeping free worker can take a minute or two to wake.");
+      } else { showBanner("", ""); }
+    } catch {
+      setDot("dot-api", false); setDot("dot-redis", null); setDot("dot-worker", null);
+      showBanner("bad", "<strong>The API isn't responding.</strong> Check your connection, or whether the deployment is running.");
+    }
+  }
+
+  // ---------- helpers ----------
+  function fmtBytes(n) { return n >= 1048576 ? (n / 1048576).toFixed(n % 1048576 ? 1 : 0) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
+  function ago(ts) {
+    const s = Math.round((Date.now() - ts) / 1000);
+    if (s < 60) return "just now"; if (s < 3600) return Math.round(s / 60) + " min ago";
+    if (s < 86400) return Math.round(s / 3600) + " h ago"; return Math.round(s / 86400) + " d ago";
+  }
+  function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+  function mode() { return document.querySelector("input[name=mode]:checked").value; }
+  function splitCsvLine(line) {
+    const out = []; let cur = "", q = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (q) { if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+      else if (c === '"') q = true; else if (c === ",") { out.push(cur.trim()); cur = ""; } else cur += c;
+    }
+    out.push(cur.trim()); return out.filter((x) => x !== "");
+  }
+
+  // ---------- mode switch ----------
+  function applyMode() {
+    const ledger = mode() === "ledger";
+    $("question-field").hidden = ledger;
+    $("ledger-field").hidden = !ledger;
+    if (currentFile) describeFile(currentFile);
+  }
+  document.querySelectorAll("input[name=mode]").forEach((r) => r.addEventListener("change", applyMode));
+  document.querySelectorAll(".examples button").forEach((b) => b.addEventListener("click", () => {
+    $("problem").value = b.dataset.q; $("problem").focus();
+  }));
+
+  // ---------- file handling ----------
+  const LEDGER_COLS = {
+    date: ["date", "txn date", "transaction date", "posted", "posting date"],
+    vendor: ["vendor", "payee", "merchant", "supplier", "description"],
+    category: ["category", "account", "expense category", "gl account"],
+    amount: ["amount", "debit", "value", "total"],
+  };
+  async function describeFile(file) {
+    $("file-err").hidden = true;
+    $("drop-empty").hidden = true; $("drop-file").hidden = false;
+    $("file-name").textContent = file.name;
+    $("file-cols").innerHTML = "";
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    let meta = fmtBytes(file.size);
+    const problems = [];
+    if (!["csv", "xlsx", "xls"].includes(ext)) problems.push("This file type isn't supported. Use CSV, XLSX or XLS.");
+    if (file.size > maxBytes) problems.push(`This file is ${fmtBytes(file.size)}. The limit is ${fmtBytes(maxBytes)}.`);
+    if (file.size === 0) problems.push("This file is empty.");
+    if (ext === "csv" && file.size && file.size <= maxBytes) {
+      const text = await file.text();
+      const lines = text.split(/\r?\n/).filter((l) => l.trim());
+      const cols = splitCsvLine(lines[0] || "");
+      meta += `, ${Math.max(0, lines.length - 1).toLocaleString()} rows, ${cols.length} columns`;
+      $("file-cols").innerHTML = cols.slice(0, 14).map((c) => `<span>${esc(c)}</span>`).join("") + (cols.length > 14 ? `<span>+${cols.length - 14} more</span>` : "");
+      if (mode() === "ledger") {
+        const lower = cols.map((c) => c.toLowerCase());
+        const missing = Object.entries(LEDGER_COLS).filter(([, names]) => !names.some((n) => lower.includes(n))).map(([k]) => k);
+        if (missing.length) problems.push(`Couldn't find a ${missing.join(", ")} column. The report may fail unless the file uses other names the loader knows.`);
+      }
+    } else if (ext !== "csv") { meta += ", Excel workbook (the first sheet is used)"; }
+    $("file-meta").textContent = meta;
+    if (problems.length) { $("file-err").textContent = problems.join(" "); $("file-err").hidden = false; }
+  }
+  function setFile(file) { currentFile = file; describeFile(file); }
+  $("file").addEventListener("change", (e) => { if (e.target.files[0]) setFile(e.target.files[0]); });
+  const drop = $("drop");
+  ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => { const f = e.dataTransfer.files[0]; if (f) setFile(f); });
+  $("use-sample").addEventListener("click", async () => {
+    try {
+      const r = await fetch(url("/samples/ledger.csv"));
+      if (!r.ok) throw new Error();
+      const blob = await r.blob();
+      document.getElementById("mode-l").checked = true; applyMode();
+      setFile(new File([blob], "sample_ledger.csv", { type: "text/csv" }));
+    } catch { $("file-err").textContent = "Couldn't load the sample file from the API."; $("file-err").hidden = false; }
+  });
+
+  // ---------- submit ----------
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = $("submit-err"); err.textContent = "";
+    const ledger = mode() === "ledger";
+    if (!currentFile) { err.textContent = "Choose a file first."; return; }
+    if (currentFile.size > maxBytes) { err.textContent = `The file is over the ${fmtBytes(maxBytes)} limit.`; return; }
+    const problem = $("problem").value.trim();
+    if (!ledger && problem.length < 8) { err.textContent = "Write the question you want answered."; $("problem").focus(); return; }
+
+    const fd = new FormData();
+    fd.append("file", currentFile, currentFile.name);
+    if (ledger) {
+      fd.append("template", "ledger");
+      if ($("month").value) fd.append("month", $("month").value);
+      fd.append("commentary", document.querySelector("input[name=commentary]:checked").value);
+    } else { fd.append("problem", problem); }
+
+    const btn = $("submit"); btn.disabled = true; btn.textContent = "Uploading…";
+    try {
+      const r = await fetch(url("/analyze"), { method: "POST", body: fd });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.detail || `The API returned ${r.status}.`);
+      const job = { id: body.job_id, file: currentFile.name, ledger, question: ledger ? "Monthly expense report" : problem, ts: Date.now(), status: "queued" };
+      rememberJob(job);
+      openJob(job);
+    } catch (ex) {
+      err.textContent = ex.message === "Failed to fetch" ? "Couldn't reach the API. Check your connection and try again." : ex.message;
+    } finally { btn.disabled = false; btn.textContent = "Start analysis"; }
+  });
+
+  // ---------- job tracking ----------
+  const STEPS = {
+    question: [["Queued for a worker", 0], ["Reading the dataset", 2], ["Planning the questions", 10], ["Writing and running code, checking each number", 15], ["Writing the summary", 85], ["Building the report", 95]],
+    ledger: [["Queued for a worker", 0], ["Reading the ledger", 2], ["Computing figures in the sandbox", 20], ["Recomputing every figure independently", 40], ["Writing commentary", 50], ["Writing the summary", 85], ["Building the report", 95]],
+  };
+
+  function openJob(job) {
+    activeJob = job;
+    clearTimeout(pollTimer);
+    $("job").hidden = false;
+    $("job-title").textContent = job.file;
+    $("job-q").textContent = job.question;
+    $("result").innerHTML = "";
+    renderTrace(job, { status: "queued", progress: 0 });
+    $("job").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    poll(job, 0);
+  }
+
+  async function poll(job, n) {
+    if (activeJob !== job) return;
+    let state;
+    try {
+      const r = await fetch(url(`/status/${job.id}`), { cache: "no-store" });
+      if (r.status === 404) { renderGone(job); patchRecent(job.id, { status: "expired" }); return; }
+      state = await r.json();
+      if (!r.ok) throw new Error(state.detail || r.status);
+    } catch {
+      pollTimer = setTimeout(() => poll(job, n + 1), 5000); return;
+    }
+    renderTrace(job, state);
+    if (state.status === "done") { patchRecent(job.id, { status: "done" }); renderDone(job, state); return; }
+    if (state.status === "failed") { patchRecent(job.id, { status: "failed" }); renderFailed(state); return; }
+    patchRecent(job.id, { status: state.status });
+    pollTimer = setTimeout(() => poll(job, n + 1), n < 30 ? 2000 : 4000);
+  }
+
+  function renderTrace(job, s) {
+    const steps = STEPS[job.ledger ? "ledger" : "question"];
+    const p = s.progress || 0;
+    let active = 0;
+    if (s.status !== "queued") steps.forEach(([, at], i) => { if (p >= at) active = i; });
+    if (s.status !== "queued" && active === 0) active = 1;
+    const done = s.status === "done", failed = s.status === "failed";
+    $("trace").innerHTML = steps.map(([label], i) => {
+      let cls = "", mark = i + 1, detail = "";
+      if (done || i < active) { cls = "done"; mark = "✓"; }
+      else if (i === active) {
+        cls = failed ? "failed" : "active"; if (failed) mark = "!";
+        if (!failed && s.stage && s.stage !== label) detail = s.stage;
+        if (!failed && i === 0 && health.worker === false) detail = "No worker is online yet. The job will start when one is.";
+      }
+      return `<li class="${cls}"><span class="mark" aria-hidden="true">${mark}</span><span>${esc(label)}${detail ? `<span class="detail">${esc(detail)}</span>` : ""}</span><span class="t">${cls === "active" ? "in progress" : ""}</span></li>`;
+    }).join("");
+    const bar = $("bar"); bar.className = "bar" + (done ? " done" : failed ? " failed" : "");
+    bar.firstElementChild.style.width = (done ? 100 : failed ? Math.max(p, 4) : Math.max(p, 3)) + "%";
+  }
+
+  function renderDone(job, s) {
+    const m = s.metrics || {};
+    const id = job.id;
+    let verdict = "", facts = [];
+    const claims = `${m.claims_grounded ?? "?"} of ${m.claims_total ?? "?"}`;
+    const allClaims = m.claims_total === m.claims_grounded;
+    if (job.ledger) {
+      const allFigs = m.figures_total === m.figures_verified;
+      verdict = `<div class="num ${allFigs ? "" : "partial"}">${esc(m.figures_verified)}/${esc(m.figures_total)}</div><div class="what">table figures matched an independent recount of the ledger, to the cent.</div>`;
+      facts = [
+        [`${m.checks_passed}/${m.checks_total}`, "totals reconcile"],
+        [claims, "numbers in the commentary traced to code output"],
+      ];
+    } else {
+      verdict = `<div class="num ${allClaims ? "" : "partial"}">${esc(claims.replace(" of ", "/"))}</div><div class="what">numbers in the write-up were traced to output from code that actually ran.${allClaims ? "" : " The rest are flagged in the report."}</div>`;
+      facts = [
+        [`${m.questions_succeeded}/${m.questions_total}`, "analysis questions answered"],
+        [m.first_pass_success_rate != null ? Math.round(m.first_pass_success_rate * 100) + "%" : "–", "of code ran on the first try"],
+        [m.total_coder_attempts ?? "–", "code attempts in total"],
+      ];
+    }
+    const pdf = s.pdf_available !== false;
+    // ?api= is caller-supplied, so escape it before it lands in an attribute.
+    const rep = (q) => esc(url(`/report/${encodeURIComponent(id)}?${q}`));
+    $("result").innerHTML = `
+      <div class="verdict">${verdict}</div>
+      <div class="facts">${facts.map(([b, t]) => `<div><b>${esc(b)}</b>${esc(t)}</div>`).join("")}</div>
+      <div class="downloads">
+        <a class="btn" href="${rep("format=html")}" target="_blank" rel="noopener">Open report</a>
+        ${pdf ? `<a class="btn quiet" href="${rep("format=pdf&download=true")}">Download PDF</a>` : ""}
+        <a class="btn quiet" href="${rep("format=html&download=true")}">Download HTML</a>
+        <a class="btn quiet" href="${rep("format=json&download=true")}">Download data (JSON)</a>
+      </div>
+      ${pdf ? "" : `<p class="hint">A PDF wasn't produced for this job, so only HTML is available.</p>`}
+      <div class="preview"><iframe title="Report preview" sandbox="allow-popups" src="${rep("format=html")}"></iframe></div>`;
+  }
+
+  function renderFailed(s) {
+    $("result").innerHTML = `<div class="failure"><strong>The analysis stopped.</strong> ${esc(s.error_summary || "The pipeline raised an error.")}
+      ${s.error ? `<details><summary>Technical details</summary><pre>${esc(s.error)}</pre></details>` : ""}
+      <p style="margin:10px 0 0">Check that the file has a header row and the columns the question needs, then run it again.</p></div>`;
+  }
+  function renderGone(job) {
+    $("trace").innerHTML = ""; $("bar").firstElementChild.style.width = "0";
+    $("result").innerHTML = `<p class="empty">This report has expired. Reports are kept for 24 hours; upload the file again to rebuild it.</p>`;
+  }
+
+  // ---------- recent ----------
+  function renderRecent() {
+    const list = loadRecent().filter((j) => Date.now() - j.ts < 86400000);
+    $("recent-empty").hidden = list.length > 0;
+    const label = { done: "Ready", failed: "Failed", queued: "Queued", running: "Running", expired: "Expired" };
+    $("recent").innerHTML = list.map((j) => `<li><button type="button" data-id="${esc(j.id)}">${esc(j.file)}<span class="sub">${esc(j.question.slice(0, 90))}</span></button><span class="when">${label[j.status] || ""}, ${ago(j.ts)}</span></li>`).join("");
+    $("recent").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+      const j = loadRecent().find((x) => x.id === b.dataset.id); if (j) openJob(j);
+    }));
+  }
+
+  // ---------- boot ----------
+  applyMode();
+  renderRecent();
+  checkHealth();
+  setInterval(checkHealth, 30000);
+  const jobParam = params.get("job");
+  if (jobParam) { const j = loadRecent().find((x) => x.id === jobParam) || { id: jobParam, file: "Report", question: "", ts: Date.now(), ledger: false }; openJob(j); }
+})();
+</script>
+</body>
+</html>

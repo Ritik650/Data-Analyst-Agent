@@ -18,6 +18,16 @@ Most "LLM writes an EDA summary" projects let the model invent statistics. This 
   <img src="./docs/sample-expense-report.gif" alt="Pages of the sample monthly expense report" width="640"/>
 </p>
 
+## 🖥️ Web UI
+
+Open the API's root URL in a browser for an upload page, with no curl needed. Drop in a CSV or Excel file, then either ask a question or pick the monthly expense report. The page shows each pipeline step live, the verification result (for example *132/132 table figures matched an independent recount*), an inline preview of the report, and HTML, PDF and JSON downloads. **Use the sample expense ledger** runs a full report in a few seconds, and the rule-based commentary option needs no Gemini key.
+
+<p align="center">
+  <img src="./docs/web-ui.png" alt="Web UI after a monthly expense report finished" width="560"/>
+</p>
+
+The page is a single static file ([api/web/index.html](api/web/index.html)) served by FastAPI from the API's own origin, so CORS isn't needed. A browser gets the page at `/`; `curl` and other clients still get the JSON service description there (also at `/api`). The header shows live status for the API, job storage (Redis) and the worker. Recent jobs are kept in the browser for 24 hours, matching the report TTL. To host the page elsewhere, open it with `?api=https://your-api.example.com` and set `CORS_ORIGINS` on the API.
+
 ---
 
 ## 🗺️ Architecture
@@ -65,7 +75,7 @@ python -m ledger my_ledger.csv --month 2026-05 --no-llm --out results/may  # rul
 python -m ledger.sample_data                                               # regenerate the sample ledger
 ```
 
-The loader accepts common header variants (`payee`/`merchant` for vendor, `account` for category, `debit` for amount) and common date and amount formats, including `(120.00)` for refunds. Rows it can't read are listed in the report, not silently dropped. Through the API, send `template=ledger` (and optionally `month=YYYY-MM`) instead of a problem statement:
+The loader accepts common header variants (`payee`/`merchant` for vendor, `account` for category, `debit` for amount) and common date and amount formats, including `(120.00)` for refunds. Rows it can't read are listed in the report, not silently dropped. Through the API, send `template=ledger` (and optionally `month=YYYY-MM`, and `commentary=rule` to skip Gemini) instead of a problem statement:
 
 ```bash
 curl -s -X POST http://localhost:8000/analyze -F "file=@examples/sample_ledger.csv" -F "template=ledger"
@@ -112,7 +122,7 @@ curl -s "http://localhost:8000/report/<job_id>?format=html" -o report.html
 curl -s "http://localhost:8000/report/<job_id>?format=pdf"  -o report.pdf
 ```
 
-Interactive docs at `http://localhost:8000/docs`.
+Or open `http://localhost:8000` in a browser for the web UI. Interactive API docs are at `http://localhost:8000/docs`.
 
 ### Local dev without Docker
 
@@ -141,7 +151,7 @@ celery -A worker.tasks worker --loglevel=info --pool=solo   # terminal 2 (--pool
 cp Dockerfile.worker Dockerfile && git add Dockerfile && git push space main
 ```
 
-3. In Space **Settings → Variables and secrets**, set `GEMINI_API_KEY` and `REDIS_URL` (the Upstash URL).
+3. In Space **Settings → Variables and secrets**, set `GEMINI_API_KEY` and `REDIS_URL` (the **same** Upstash URL the API uses).
 4. The Space serves a trivial health page on port 7860 while the Celery worker runs in the foreground. Note: free Spaces pause after ~48h without traffic — a free cron ping (e.g. [cron-job.org](https://cron-job.org)) keeps it warm.
 
 ### 3. API → Vercel
@@ -149,13 +159,25 @@ cp Dockerfile.worker Dockerfile && git add Dockerfile && git push space main
 ```bash
 npm i -g vercel
 vercel                        # from the repo root — vercel.json routes everything to api/index.py
-vercel env add REDIS_URL      # the same Upstash URL
-vercel --prod
+vercel env add REDIS_URL      # the same Upstash URL (required: without it every job call returns 503)
+vercel --prod                 # env vars only apply to deployments made after they're added
 ```
 
 The Vercel bundle installs only the slim [requirements.txt](requirements.txt); heavy pipeline deps never ship to serverless (the worker imports them lazily inside the task).
 
-### 4. CI
+### 4. Check it
+
+```bash
+curl -s https://<your-app>.vercel.app/healthz
+# {"ok": true, "redis": true, "worker": {"online": true, "last_seen_seconds": 12.3}, ...}
+```
+
+- `redis: false` (HTTP 503): the API can't reach Redis. `REDIS_URL` is missing or wrong on Vercel.
+- `worker.online: false`: Redis is fine but no worker has checked in during the last 2 minutes. Jobs will wait in the queue. Check that the Space is running and uses the same `REDIS_URL`.
+
+The worker writes a heartbeat key every 30 seconds. It also polls the broker every 10 seconds instead of Celery's default of 1 second, and runs without gossip, mingle and heartbeat events. This keeps idle Redis traffic low on a metered free tier (tune with `BROKER_POLL_SECONDS`).
+
+### 5. CI
 
 GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the test suite on every push/PR. Vercel's GitHub integration can be set to deploy only on green checks.
 
@@ -211,7 +233,7 @@ graph TD
 
     Root --> Ledger["ledger/ — expense-ledger template: loader, fixed sandbox analysis, pipeline, CLI"]
     Root --> Report["report/ — Jinja2 &#8594; HTML &#8594; PDF (WeasyPrint)"]
-    Root --> API["api/ — FastAPI + Celery producer + Redis storage (Vercel-deployable)"]
+    Root --> API["api/ — FastAPI + Celery producer + Redis storage + web UI (Vercel-deployable)"]
     Root --> WorkerDir["worker/ — Celery consumer task + HF Space entrypoint"]
     Root --> Eval["eval/ — dataset generator, generalization eval, grounding audit"]
     Root --> Tests["tests/ — sandbox security, grounding logic, report rendering, ledger template"]

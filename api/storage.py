@@ -6,6 +6,7 @@ container hosts have ephemeral filesystems — nothing may rely on local disk.
 from __future__ import annotations
 
 import json
+import time
 from datetime import datetime, timezone
 
 import redis
@@ -24,6 +25,33 @@ def r() -> redis.Redis:
 
 def _key(job_id: str, suffix: str) -> str:
     return f"job:{job_id}:{suffix}"
+
+
+# --- health ---
+
+WORKER_HEARTBEAT_KEY = "worker:heartbeat"
+
+
+def ping() -> bool:
+    """True if Redis answers. Never raises."""
+    try:
+        return bool(r().ping())
+    except Exception:
+        return False
+
+
+def beat(worker_name: str) -> None:
+    """Called by the worker on a timer: record that it is alive and consuming."""
+    r().set(WORKER_HEARTBEAT_KEY, json.dumps({"worker": worker_name, "ts": time.time()}),
+            ex=config.WORKER_STALE_SECONDS)
+
+
+def worker_last_seen() -> float | None:
+    """Seconds since the last worker heartbeat, or None if no worker has beaten recently."""
+    raw = r().get(WORKER_HEARTBEAT_KEY)
+    if not raw:
+        return None
+    return max(0.0, time.time() - json.loads(raw)["ts"])
 
 
 # --- job status ---

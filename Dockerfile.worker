@@ -24,6 +24,6 @@ COPY worker/ worker/
 RUN useradd -m runner && chown -R runner:runner /app
 USER runner
 
-ENV PORT=7860
+ENV PORT=7860 PYTHONPATH=/app
 EXPOSE 7860
 CMD ["sh", "worker/entrypoint.sh"]

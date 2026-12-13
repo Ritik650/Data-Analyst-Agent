@@ -31,6 +31,8 @@ celery_app.conf.update(
     worker_prefetch_multiplier=1,
     task_time_limit=1800,       # hard kill: 30 min per report
     task_soft_time_limit=1500,
+    # kombu turns polling_interval into the BRPOP timeout: fewer idle Redis commands.
+    broker_transport_options={"polling_interval": config.BROKER_POLL_SECONDS},
 )
 
 TASK_RUN_ANALYSIS = "run_analysis"
